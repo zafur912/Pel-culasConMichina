@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi cine</title>
+<meta name="description" content="Catálogo personal de cine. Busca películas y sagas con TMDB; estadísticas por país y mapa histórico.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f6f1e7;--fg:#211d18;--mut:#7b7266;--card:#fffdf8;--line:#e6dfd0;--ac:#c2452d;--ac2:#f0d9cf;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14110f;--fg:#f2ece1;--mut:#a0958a;--card:#1d1916;--line:#332d28;--ac:#ff7a5c;--ac2:#3a2620}}
+:root[data-theme="dark"]{--bg:#14110f;--fg:#f2ece1;--mut:#a0958a;--card:#1d1916;--line:#332d28;--ac:#ff7a5c;--ac2:#3a2620}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,sans-serif}
+main{max-width:1020px;margin:0 auto;padding:28px 18px 70px}
+h1,h2,.big{font-family:Fraunces,Georgia,serif;font-weight:700;letter-spacing:-.02em}
+h1{font-size:clamp(34px,6vw,54px);margin:0;line-height:1}h1 em{color:var(--ac);font-style:normal}
+.hero{margin-bottom:22px}.hero h1{margin-bottom:12px}
+.stats{display:flex;gap:clamp(28px,7vw,72px);flex-wrap:wrap}.stats div{text-align:left}.stats .big{display:block;font-size:clamp(64px,17vw,132px);line-height:.95;color:var(--ac)}.stats .lb{color:var(--mut);font-size:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
+textarea,input,select{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+textarea{min-height:96px;resize:vertical}button{font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:8px 16px}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}button:disabled{opacity:.5}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}.mut{color:var(--mut);font-size:13px}
+.cols{display:grid;grid-template-columns:340px 1fr;gap:16px}@media(max-width:800px){.cols{grid-template-columns:1fr}}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px;margin:6px 0 12px}
+.seg button{border:0;background:none;padding:5px 12px;font-size:13px}.seg button.on{background:var(--ac);color:#fff}
+.bar{display:grid;grid-template-columns:26px 1fr 28px;gap:8px;align-items:center;padding:5px 6px;border-radius:10px;cursor:pointer}.bar:hover,.bar.on{background:var(--ac2)}
+.bar .t{height:6px;background:var(--line);border-radius:9px;margin-top:3px}.bar .t i{display:block;height:100%;background:var(--ac);border-radius:9px}.bar b{text-align:right}.fl{font-size:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.m{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
+.m:hover{border-color:var(--ac)}.m .band{height:54px;display:flex;align-items:flex-end;padding:0 12px;font:700 22px Fraunces,serif;color:rgba(255,255,255,.92)}
+.m .bd{padding:10px 12px 12px}.m h3{margin:0 0 2px;font-size:15px;line-height:1.25}.chip{display:inline-block;background:var(--ac2);border-radius:999px;padding:1px 9px;margin:6px 4px 0 0;font-size:12.5px}
+.chip.main{outline:1.5px solid var(--ac)}.warn{color:var(--ac);font-size:12.5px}
+dialog{border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--fg);width:min(440px,92vw);padding:20px}dialog::backdrop{background:#0008}dialog{max-height:90vh;overflow:auto}
+.jvm-container{position:relative;overflow:hidden;height:100%;width:100%;touch-action:none}.jvm-container svg{touch-action:none}
+.jvm-tooltip{border-radius:8px;background:var(--fg);color:var(--bg);font-size:13px;padding:5px 9px;white-space:nowrap;position:absolute;display:none;box-shadow:0 2px 12px #0003;z-index:5}.jvm-tooltip.active{display:block}
+.jvm-zoom-btn{border-radius:8px;background:var(--card);border:1px solid var(--line);color:var(--fg);position:absolute;left:10px;height:28px;width:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;z-index:4;user-select:none}.jvm-zoomin{top:10px}.jvm-zoomout{top:44px}
+dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}.x{cursor:pointer;margin-left:4px;opacity:.6}
+#catalogText{min-height:125px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px}
+.workflow{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.workflow h2{margin:0 0 7px;font-size:21px}
+.workflow p{margin:0 0 9px}
+@media(max-width:690px){.workflow{grid-template-columns:1fr}}
+.help{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.help summary{cursor:pointer;color:var(--ac);font-weight:600}
+.status{min-height:1.2em}
+#whyEdit{white-space:pre-wrap;background:var(--bg);padding:10px 12px;border-radius:12px;margin-top:5px;font-size:13px}
+
+
+/* Búsqueda TMDB, resultados y revisión de fichas */
+.apiline{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.apiline input{flex:1;min-width:220px}
+.tmdb-tools{display:grid;grid-template-columns:1.45fr 1fr;gap:18px}
+@media(max-width:720px){.tmdb-tools{grid-template-columns:1fr}}
+.tmdb-tools h2{font-size:21px;margin:0 0 8px}
+.tmdb-results{display:grid;gap:8px;margin-top:12px}
+.result{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:9px}
+.result img,.poster-placeholder{width:42px;height:63px;object-fit:cover;border-radius:5px;background:var(--line);flex:none}
+.result .info{flex:1;min-width:0}.result strong{display:block;font-size:14px}.result .mut{display:block}
+.result button{flex:none;padding:6px 10px;font-size:13px}
+.result label{cursor:pointer;display:flex;align-items:center;gap:6px}.result input[type=checkbox]{width:auto}
+.stage{margin-top:15px}.stage .result{align-items:flex-start}.stage .info{overflow-wrap:anywhere}
+.stage .row{margin-top:4px}.stage .chip{margin:3px 2px 1px 0}
+.stage select{width:auto;max-width:100%;padding:6px;border-radius:8px;margin-top:4px}
+.statusline{min-height:1.3em;margin-top:6px}.tmdb-sections{margin-top:8px}
+.tmdb-sections summary{cursor:pointer;color:var(--ac);font-weight:600}
+.stitle{font-weight:600;margin:0 0 7px}.btm{margin-top:12px}
+.provider{margin:22px 0 0;text-align:center;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}.provider a{color:var(--ac)}.provider img{width:70px;height:70px;object-fit:contain}
+#bulkText{min-height:86px}
+#apiPanel summary{cursor:pointer}
+#apiStatus,#lookupStatus,#batchStatus{min-height:1.2em}
+/* Barra de estadísticas: aparece cuando desaparece el encabezado original. */
+.mini-stats{position:fixed;z-index:60;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top,0px)) 15px 8px;background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 4px 16px #0002;transform:translateY(-110%);opacity:0;pointer-events:none;transition:transform .18s ease,opacity .18s ease}
+.mini-stats.visible{transform:translateY(0);opacity:1;pointer-events:auto}
+.mini-stats-inner{max-width:1020px;margin:auto;display:flex;align-items:center;gap:22px}
+.mini-brand{font:700 24px Fraunces,Georgia,serif;margin-right:auto;white-space:nowrap}.mini-brand em{color:var(--ac);font-style:normal}
+.mini-counter{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.mini-counter strong{font:700 27px Fraunces,Georgia,serif;color:var(--ac);font-variant-numeric:tabular-nums}
+.mini-counter span{font-size:12px;color:var(--mut)}
+.mini-stats button{margin-left:8px;white-space:nowrap;padding:8px 13px}
+@media(max-width:600px){.mini-stats-inner{gap:12px;justify-content:space-between}.mini-brand{display:none}.mini-counter{gap:4px}.mini-counter strong{font-size:24px}.mini-counter span{font-size:11px}.mini-stats button{font-size:12px;padding:7px 10px;margin-left:auto}}
+@media(max-width:370px){.mini-counter{flex-direction:column;gap:0;line-height:1.1}.mini-counter strong{font-size:22px}.mini-stats-inner{gap:8px}}
+@media(prefers-reduced-motion:reduce){.mini-stats{transition:none}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.6.0/dist/jsvectormap.min.js"></script><script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.6.0/dist/maps/world.js"></script></head><body><main>
+<div class="hero" id="heroStats"><h1>Películas <em>con Michina</em></h1>
+<div class="stats"><div><span class="big" id="nPel">0</span><span class="lb">películas</span></div><div><span class="big" id="nPai">0</span><span class="lb">países</span></div></div></div>
+<div class="mini-stats" id="miniStats" aria-label="Contadores de tu catálogo" aria-hidden="true">
+  <div class="mini-stats-inner"><span class="mini-brand">Películas <em>con Michina</em></span>
+    <div class="mini-counter"><strong id="nPelMini">0</strong><span>películas</span></div>
+    <div class="mini-counter"><strong id="nPaiMini">0</strong><span>países</span></div>
+    <button id="quickDownload" type="button" class="p">Descargar lista</button>
+  </div>
+</div>
+
+<div class="card">
+  <details id="apiPanel" open><summary><strong>Configuración de TMDB</strong> <span id="apiMark" class="mut">· Sin conectar</span></summary>
+    <p class="mut">Pegá tu <strong>clave API (v3)</strong> o tu <strong>API Read Access Token</strong>. No hace falta crear una web. La clave se envía únicamente a TMDB para tus búsquedas.</p>
+    <div class="apiline"><input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Clave API (v3) o Read Access Token" aria-label="Credencial de TMDB"><button id="showKey" type="button">Mostrar</button><button id="apiSave" class="p">Conectar</button><button id="apiForget">Olvidar clave</button></div>
+    <div class="row"><label class="mut"><input type="checkbox" id="apiRemember" style="width:auto;vertical-align:middle"> Recordar la clave en este navegador</label></div>
+    <p class="mut statusline" id="apiStatus" role="status"></p>
+  </details>
+</div>
+<div class="card">
+  <h2 style="margin:0 0 8px">Añadir películas desde TMDB</h2>
+  <div class="tmdb-tools">
+    <section>
+      <label for="lookupQ" class="stitle">Buscar una película o una saga</label>
+      <input id="lookupQ" placeholder="Ej.: Harry Potter, Stalker, El padrino" autocomplete="off">
+      <div class="row"><select id="lookupType" style="width:auto"><option value="movie">Película</option><option value="collection">Saga / colección</option></select><button id="lookupBtn" class="p">Buscar</button></div>
+      <p id="lookupStatus" class="mut" role="status"></p>
+      <div class="tmdb-results" id="lookupResults"></div>
+    </section>
+    <section>
+      <label for="bulkText" class="stitle">Buscar varios títulos</label>
+      <textarea id="bulkText" placeholder="Una por línea, por ejemplo:&#10;La ciénaga 2001&#10;Stalker 1979&#10;Seven Samurai 1954"></textarea>
+      <div class="row"><button id="bulkBtn">Buscar lista</button></div>
+      <p class="mut">Podés elegir la coincidencia correcta antes de añadir cada resultado.</p>
+      <p id="batchStatus" class="mut" role="status"></p>
+      <div id="bulkResults" class="tmdb-results"></div>
+    </section>
+  </div>
+  <div id="stageWrap" class="stage" hidden>
+    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+    <h2 style="margin:0 0 5px">Películas seleccionadas <span id="stageCount" class="mut"></span></h2>
+    <p class="mut">Revisá los datos antes de añadirlos. TMDB no distingue las naciones británicas ni los antiguos Estados automáticamente; las fichas dudosas se marcan para revisión.</p>
+    <div class="row" id="stageUKRow" hidden><button id="ukAll">Asignar Inglaterra a las fichas marcadas «Reino Unido»</button><span class="mut">Decisión manual; comprobá que corresponda.</span></div>
+    <div id="stageItems" class="tmdb-results"></div>
+    <div class="row btm"><button id="stageAdd" class="p">Añadir al catálogo</button><button id="stageClear">Vaciar selección</button><span id="stageStatus" class="mut" role="status"></span></div>
+  </div>
+  <div class="row btm"><button id="man">Añadir manualmente</button><button id="dl">Descargar catálogo CSV</button><button id="sessionDl" disabled>Descargar sesión CSV (0)</button><button id="backup">Guardar respaldo JSON</button></div>
+  <p class="mut" style="margin:8px 0 0">Los cambios se guardan automáticamente en este navegador. El <strong>respaldo JSON</strong> permite recuperar todo el catálogo, incluidas las correcciones; el <strong>CSV de sesión</strong> contiene solo las películas incorporadas desde que abriste esta página.</p>
+  <p class="mut status" id="msg" role="status" aria-live="polite"></p>
+  <details class="tmdb-sections"><summary>Importar películas anteriores (JSON o CSV)</summary>
+    <p class="mut">Compatible con tus respaldos anteriores; no elimina películas guardadas.</p>
+    <div class="row"><button id="fileBtn">Importar archivo JSON o CSV</button><input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden></div>
+    <textarea id="catalogText" spellcheck="false" placeholder='Pegá aquí las fichas JSON si ya tenés un listado'></textarea>
+    <div class="row"><button id="add">Importar JSON pegado</button></div>
+  </details>
+</div>
+<div class="seg" id="tabs"><button class="on" data-t="vList">Lista</button><button data-t="vMap">Mapa</button></div>
+<div id="vList"><div class="cols">
+<div class="card"><h2 style="margin:0">Por país</h2>
+<div class="seg"><button id="mMain" class="on">Solo país principal</button><button id="mAll">Con coproducciones</button></div>
+<div id="bars"></div></div>
+<div><div class="row" style="margin:0 0 12px"><input id="q" placeholder="Buscar en tu lista…" style="flex:1;min-width:160px"><button id="clr" hidden></button><button id="rv" hidden>Mostrar pendientes</button></div>
+<div class="grid" id="grid"></div></div></div></div>
+<div id="vMap" hidden><div class="card"><div class="seg" id="vw" style="margin-right:10px"><button class="on" data-v="now">Mapa actual</button><button data-v="ext">Países extintos</button></div><div class="seg"><button id="mMain2" class="on">Solo país principal</button><button id="mAll2">Con coproducciones</button></div><div id="map" style="height:min(62vh,520px)"></div><p class="mut" id="mapNote" style="margin-bottom:0"></p></div></div>
+
+<dialog id="dlg"><h2 id="eH" style="margin:0 0 6px">Editar película</h2>
+<label>Título</label><input id="eT"><label>Título original (escritura nativa, opcional)</label><input id="eO"><label>Año</label><input id="eY" inputmode="numeric"><label>Director/a (opcional)</label><input id="eD"><label>Fecha en que la viste (opcional)</label><input id="eF" placeholder="ej. 2024-03-15 o marzo 2024"><label>Comentario (opcional)</label><textarea id="eK" style="min-height:64px"></textarea>
+<label>Países (toca uno para hacerlo principal)</label><div id="eC"></div>
+<label>Justificación de la clasificación</label><div id="whyEdit" class="mut"></div>
+<select id="eS" style="margin-top:10px"><option value="">+ Añadir país…</option></select>
+<div class="row"><button class="p" id="eOk">Guardar</button><button id="eNo">Cancelar</button><button id="eDel" style="margin-left:auto">Borrar</button></div></dialog>
+
+<div class="mut provider" aria-label="Créditos de datos de TMDB"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="Logo TMDB" loading="lazy"></a><span>Datos cinematográficos de <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">The Movie Database</a>.<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</span></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const X={SU:'Unión Soviética',DD:'Alemania Oriental',YU:'Yugoslavia',FRY:'República Federal de Yugoslavia',CS:'Checoslovaquia',DW:'Alemania Occidental',SCG:'Serbia y Montenegro',ENG:'Inglaterra',SCT:'Escocia',WLS:'Gales',NIR:'Irlanda del Norte'};
+const SUB={ENG:'gbeng',SCT:'gbsct',WLS:'gbwls',NIR:'gbnir'};
+let dn;try{dn=new Intl.DisplayNames(['es'],{type:'region'})}catch(e){}
+const N={HK:'Hong Kong',MO:'Macao',TW:'Taiwán',PS:'Palestina',XK:'Kosovo',PR:'Puerto Rico',GL:'Groenlandia'};
+const cname=c=>c==='??'?'Sin país':X[c]||N[c]||(()=>{try{return dn.of(c)}catch(e){return c}})();
+const flag=c=>SUB[c]?String.fromCodePoint(0x1F3F4,...[...SUB[c]].map(h=>0xE0000+h.charCodeAt()),0xE007F):/^[A-Z]{2}$/.test(c)&&!X[c]?String.fromCodePoint(...[...c].map(h=>127397+h.charCodeAt())):'🏳️';
+// Lista cerrada de códigos ISO actuales; Intl.DisplayNames también conoce códigos retirados,
+// por lo que NO sirve para averiguar cuáles siguen vigentes.
+const CURRENT_CODES='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+// Conservamos por separado los Estados históricos explícitamente definidos para este catálogo.
+const ALL=[...new Set([...CURRENT_CODES,'XK',...Object.keys(X)])].sort((p,q)=>cname(p).localeCompare(cname(q),'es'));
+const COUNTRY_SET=new Set(ALL);
+// Equivalencias para respaldos anteriores. AN (Antillas Neerlandesas) es ambiguo:
+// se dividió entre CW, SX y BQ. No convertirlo automáticamente a Curazao.
+const OLD_COUNTRIES={DY:'BJ',HV:'BF',FX:'FR',BU:'MM',TP:'TL',VD:'VN',NH:'VU',YD:'YE',RH:'ZW',ZR:'CD',AN:'??',GB:'ENG',UK:'ENG'};
+const countryCode=value=>{
+ const raw=String(value??'').trim().toUpperCase();
+ if(!raw)return '';
+ const canonical=Object.prototype.hasOwnProperty.call(OLD_COUNTRIES,raw)?OLD_COUNTRIES[raw]:raw;
+ return canonical==='??'||COUNTRY_SET.has(canonical)?canonical:'';
+};
+$('#eS').innerHTML+=ALL.map(c=>`<option value="${c}">${flag(c)} ${esc(cname(c))}</option>`).join('');
+
+let movies=[],mode='main',sel=null,cur=null,tmp=[],onlyPending=false;
+// Las incorporaciones de esta sesión no se confunden con el catálogo recuperado al abrir.
+const sessionAddedIDs=new Set();
+function updateStickyBar(){
+  const hero=$('#heroStats'),bar=$('#miniStats');if(!hero||!bar)return;
+  const visible=hero.getBoundingClientRect().bottom<=0;
+  bar.classList.toggle('visible',visible);
+  bar.setAttribute('aria-hidden',String(!visible));
+  $('#quickDownload').tabIndex=visible?0:-1;
+}
+window.addEventListener('scroll',updateStickyBar,{passive:true});
+window.addEventListener('resize',updateStickyBar,{passive:true});
+$('#quickDownload').onclick=()=>$('#dl').click();
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+function localSave(){
+  try {localStorage.setItem('pelis',JSON.stringify(movies));return true}
+  catch(e){$('#msg').textContent='No se pudo guardar en este navegador. Exportá un respaldo JSON para no perder los cambios.';return false}
+}
+function put(m){localSave()}
+function del(id){movies=movies.filter(m=>m.id!==id);sessionAddedIDs.delete(id);localSave();render()}
+function init(){
+  try{const v=JSON.parse(localStorage.getItem('pelis')||'[]');movies=Array.isArray(v)?v:[]}catch(e){movies=[];$('#msg').textContent='No se pudo leer el almacenamiento; importá tu respaldo JSON.'}
+  // Migra códigos retirados sin borrar películas existentes y sin fusionar registros.
+  let changed=false,uncertain=0;
+  movies.forEach(m=>{
+    const before=Array.isArray(m.countries)?m.countries:[];
+    const after=cl(before);
+    if(JSON.stringify(before)!==JSON.stringify(after)){m.countries=after;changed=true}
+    if(before.some(c=>String(c).trim().toUpperCase()==='AN')){
+      m.ok=false;uncertain++;
+      const msg='Antiguo código AN (Antillas Neerlandesas): seleccionar manualmente CW, SX o BQ.';
+      if(!String(m.why||'').includes(msg)){m.why=[m.why,msg].filter(Boolean).join(' ');changed=true}
+    }
+  });
+  if(changed)localSave();
+  render();
+  if(uncertain)$('#msg').textContent=uncertain+' película(s) con el antiguo código AN requieren revisar el país; no se asignó uno incorrecto.';
+}
+const list=m=>m.countries&&m.countries.length?(mode==='all'?m.countries:[m.countries[0]]):['??'];
+function render(){
+  movies.sort((a,b)=>(a.added||0)-(b.added||0));
+  const c={};movies.forEach(m=>list(m).forEach(p=>c[p]=(c[p]||0)+1));
+  const cs=Object.entries(c).sort((a,b)=>b[1]-a[1]||cname(a[0]).localeCompare(cname(b[0]),'es')),mx=cs.length?cs[0][1]:1;
+  const countryCount=cs.filter(x=>x[0]!=='??').length;
+  $('#nPel').textContent=$('#nPelMini').textContent=movies.length;
+  $('#nPai').textContent=$('#nPaiMini').textContent=countryCount;
+  const sessionCount=movies.filter(m=>sessionAddedIDs.has(m.id)).length;
+  $('#sessionDl').disabled=!sessionCount;
+  $('#sessionDl').textContent=`Descargar sesión CSV (${sessionCount})`;
+  $('#bars').innerHTML=cs.length?cs.map(([p,n])=>`<div class="bar ${sel===p?'on':''}" data-p="${p}"><span class="fl">${p==='??'?'❔':flag(p)}</span><div>${esc(cname(p))}<div class="t"><i style="width:${n/mx*100}%"></i></div></div><b>${n}</b></div>`).join(''):'<p class="mut">Cuando añadas películas, verás aquí el conteo.</p>';
+  if(onlyPending&&!movies.some(m=>m.ok===false))onlyPending=false;$('#rv').hidden=!movies.some(m=>m.ok===false);$('#rv').textContent=onlyPending?'Ver todas':'Mostrar pendientes';$('#clr').hidden=!sel;if(sel)$('#clr').textContent='✕ '+cname(sel);
+  const q=$('#q').value.toLowerCase();
+  const v=movies.filter(m=>(!onlyPending||m.ok===false)&&(!sel||list(m).includes(sel))&&(!q||((m.title||'')+' '+(m.original||'')+' '+(m.director||'')).toLowerCase().includes(q))).reverse();
+  $('#grid').innerHTML=v.map(m=>{let h=0;for(const ch of m.id)h=(h*31+ch.charCodeAt())%360;
+    return `<div class="m" data-id="${m.id}"><div class="band" style="background:linear-gradient(135deg,hsl(${h} 45% 38%),hsl(${(h+40)%360} 50% 28%))">${esc(m.year||'—')}</div><div class="bd"><h3>${esc(m.title)}</h3>${m.original&&m.original!==m.title?`<div class="mut">${esc(m.original)}</div>`:''}${m.director?`<div class="mut">Dir. ${esc(m.director)}</div>`:''}${m.seen?`<div class="mut">Vista: ${esc(m.seen)}</div>`:''}${m.ok===false?'<div class="warn">Revisa si es la correcta</div>':''}<div>${(m.countries||[]).map((p,i)=>`<span class="chip ${i?'':'main'}">${flag(p)} ${esc(cname(p))}</span>`).join('')||'<span class="chip">Sin país</span>'}</div></div></div>`}).join('')||(movies.length?'<p class="mut">Nada coincide.</p>':'');if(typeof drawMap==='function')drawMap();
+}
+$('#mMain').onclick=()=>{mode='main';$('#mMain').className='on';$('#mAll').className='';render()};
+$('#mAll').onclick=()=>{mode='all';$('#mAll').className='on';$('#mMain').className='';render()};
+$('#q').oninput=render;$('#clr').onclick=()=>{sel=null;render()};$('#rv').onclick=()=>{onlyPending=!onlyPending;render()};
+$('#bars').onclick=e=>{const b=e.target.closest('.bar');if(b){sel=sel===b.dataset.p?null:b.dataset.p;render()}};
+
+const cl=a=>[...new Set((Array.isArray(a)?a:[]).map(countryCode).filter(Boolean))];
+// Unicode completo: conservar kanji, hangul, cirílico, chino, árabe, etc.
+// La versión anterior descartaba esos alfabetos y comparaba una clave vacía + año.
+const normalized=s=>String(s??'').normalize('NFKC').normalize('NFD')
+  .replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es')
+  .replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const dupKey=m=>{
+  const year=String(m.year??'').trim();
+  // Sin año no hay identificación suficientemente segura por título solamente.
+  if(!/^(18|19|20|21)\d{2}$/.test(year))return [];
+  const result=new Set();
+  for(const value of [m.title,m.original]){
+    const original=String(value||'').trim();
+    if(!original)continue;
+    const variants=[original,original.replace(/\s*[\(\[][^()\[\]]+[\)\]]\s*$/u,'').trim()];
+    for(const v of variants){const key=normalized(v);if(key)result.add(key+'|'+year)}
+  }
+  return [...result];
+};
+function isDuplicate(m){
+  const id=Number(m.tmdbId)||0,keys=new Set(dupKey(m));
+  return movies.some(o=>{
+    const otherId=Number(o.tmdbId)||0;
+    // Dos IDs diferentes de TMDB son dos fichas diferentes, aunque coincida el título.
+    if(id&&otherId)return id===otherId;
+    if(m.director&&o.director&&normalized(m.director)!==normalized(o.director))return false;
+    return keys.size>0&&dupKey(o).some(k=>keys.has(k));
+  });
+}
+function normalizeMovie(item,idx){
+  if(!item||typeof item!=='object'||Array.isArray(item))throw Error(`Ficha ${idx+1}: se esperaba un objeto.`);
+  const title=String(item.title||item.título||'').trim();
+  if(!title)throw Error(`Ficha ${idx+1}: falta el título.`);
+  const original=String(item.original||'').trim(),year=String(item.year??item.año??'').trim();
+  if(year&&!/^(18|19|20|21)\d{2}$/.test(year))throw Error(`Ficha ${idx+1} (${title}): año inválido.`);
+  if(!Array.isArray(item.countries))throw Error(`Ficha ${idx+1} (${title}): countries debe ser una lista de códigos.`);
+  const invalid=item.countries.map(c=>String(c).trim().toUpperCase()).filter(c=>!countryCode(c));
+   if(invalid.length)throw Error(`Ficha ${idx+1} (${title}): código de país inválido (${invalid.join(', ')}).`);
+   const ambiguous=item.countries.some(c=>String(c).trim().toUpperCase()==='AN')||item.countries.includes('??');
+   const countries=cl(item.countries);
+   const review=ambiguous?'Código histórico AN sin equivalente único (CW / SX / BQ): revisar manualmente.':'';
+   return {
+     id:uid(),added:Date.now()+idx,title,original,year,countries,
+    director:String(item.director||'').trim(),seen:String(item.seen||'').trim(),
+    note:String(item.note||item.comment||'').trim(),
+     why:[String(item.why||'').trim(),review].filter(Boolean).join(' '),ok:item.ok!==false&&countries.length>0&&!countries.includes('??'),
+    edT:!!item.edT,edC:!!item.edC,tmdbId:Number(item.tmdbId)||null,source:String(item.source||'').trim()
+  };
+}
+function importRecords(items){
+  if(!Array.isArray(items)||!items.length)throw Error('No se encontró ninguna ficha para importar.');
+  // Check the entire file before importing anything.
+  const incoming=items.map(normalizeMovie);
+  let added=0,duplicates=0,pending=0;
+  for(const m of incoming){if(isDuplicate(m)){duplicates++;continue}movies.push(m);sessionAddedIDs.add(m.id);added++;if(m.ok===false)pending++}
+  localSave();render();
+  $('#msg').textContent=`Se importaron ${added} película(s)`+(duplicates?`; ${duplicates} duplicada(s) omitida(s)`:'')+'.'+(pending?' '+pending+' ficha(s) quedaron marcadas para revisar.':'');
+  return {added,duplicates};
+}
+function parseJSON(raw){
+  let t=raw.trim().replace(/^\uFEFF/,'');
+  const block=t.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);if(block)t=block[1].trim();
+  let data;
+  try{data=JSON.parse(t)}catch(e){throw Error('El texto no es JSON válido. Pedile a ChatGPT que entregue un array JSON sin texto adicional.')}
+  if(data&&!Array.isArray(data)&&Array.isArray(data.movies))data=data.movies;
+  if(!Array.isArray(data))throw Error('El JSON debe contener una lista de fichas: [{...}, {...}].');
+  return data;
+}
+$('#add').onclick=()=>{
+  const v=$('#catalogText').value.trim();if(!v){$('#msg').textContent='Pegá primero las fichas JSON que preparó ChatGPT.';return}
+  try{const res=importRecords(parseJSON(v));if(res.added||res.duplicates)$('#catalogText').value=''}catch(e){$('#msg').textContent=e.message}
+};
+
+const normText=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+const codesByName=new Map();
+ALL.forEach(c=>{codesByName.set(normText(cname(c)),c);codesByName.set(normText(c),c)});
+// Las exportaciones viejas pueden contener los códigos retirados o sus nombres.
+Object.entries(OLD_COUNTRIES).forEach(([oldCode,newCode])=>codesByName.set(normText(oldCode),newCode));
+codesByName.set(normText('Antillas Neerlandesas'),'??');
+codesByName.set(normText('Netherlands Antilles'),'??');
+[['reino unido','ENG'],['gran bretana','ENG'],['estados unidos de america','US'],['eeuu','US'],['rusia','RU'],['urss','SU'],['union sovietica','SU'],['alemania del este','DD'],['alemania del oeste','DW'],['r f yugoslavia','FRY']].forEach(([n,c])=>codesByName.set(n,c));
+function csvParse(s){
+  s=s.replace(/^\uFEFF/,'');
+  const first=s.split(/\r?\n/,1)[0],separator=first.includes('\t')?'\t':first.includes(';')&&!first.includes(',')?';':',';
+  const rows=[],row=[];let field='',quoted=false;
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(quoted){if(ch==='"'&&s[i+1]==='"'){field+='"';i++}else if(ch==='"')quoted=false;else field+=ch}
+    else if(ch==='"')quoted=true;
+    else if(ch===separator){row.push(field);field=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&s[i+1]==='\n')i++;row.push(field);if(row.some(v=>v.trim()))rows.push([...row]);row.length=0;field=''}
+    else field+=ch;
+  }
+  if(quoted)throw Error('El archivo CSV tiene comillas sin cerrar.');
+  row.push(field);if(row.some(v=>v.trim()))rows.push(row);
+  if(rows.length<2)throw Error('El CSV no contiene películas.');
+  const hdr=rows.shift().map(normText);
+  function get(r,...names){for(const n of names){const i=hdr.indexOf(normText(n));if(i!==-1)return r[i]||''}return ''}
+  const missing=new Set();
+  const items=rows.map((r,i)=>{
+    const rawCountry=get(r,'Todos los países','Países','Countries','countries');
+    const primary=get(r,'País principal','Principal');
+     const fields=rawCountry?rawCountry.split(/\s*\/\s*|\s*\|\s*/):primary?[primary]:[];
+     const unknownInRow=[];
+     const mapped=fields.map(c=>{
+       const k=codesByName.get(normText(c));
+       if(!k){missing.add(c);unknownInRow.push(c)}
+       return k||'??';
+     });
+     const first=codesByName.get(normText(primary));
+     if(first){const at=mapped.indexOf(first);if(at!==-1)mapped.splice(at,1);mapped.unshift(first)}
+     const unresolved=unknownInRow.length>0||mapped.includes('??');
+     return {title:get(r,'Título','Titulo','Title','title'),original:get(r,'Título original','Titulo original','original'),year:get(r,'Año','Ano','Year','year'),countries:mapped,
+       tmdbId:get(r,'ID TMDB','TMDB ID','tmdbId'),source:get(r,'Fuente','source'),
+       director:get(r,'Director','director'),seen:get(r,'Fecha vista','Fecha en que la viste','seen'),note:get(r,'Comentario','note'),
+       why:[get(r,'Justificación','Justificacion','why'),unresolved?'País no identificado en la importación: '+unknownInRow.join(', ')+'; revisar manualmente.':''].filter(Boolean).join(' '),
+       ok:!unresolved&&normText(get(r,'Estado','ok'))!=='pendiente'};
+  });
+   // No cancelar toda una importación por un país desconocido: conservar la película,
+   // asignar «Sin país» provisionalmente y marcarla como pendiente de revisión.
+   if(missing.size)$('#msg').textContent='Países para revisar: '+[...missing].join(', ')+'. Se importan las películas igualmente.';
+   return items;
+}
+$('#fileBtn').onclick=()=>$('#importFile').click();
+$('#importFile').onchange=async e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  try{const txt=await f.text();const records=f.name.toLowerCase().endsWith('.csv')?csvParse(txt):parseJSON(txt);importRecords(records)}
+  catch(err){$('#msg').textContent=err.message}
+  e.target.value='';
+};
+function downloadFile(filename,content,mime){
+  const blob=new Blob([content],{type:mime});const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+$('#backup').onclick=()=>downloadFile('mi-cine-respaldo.json',JSON.stringify({version:1,exported:new Date().toISOString(),movies},null,2),'application/json;charset=utf-8');
+function exportCSV(items,filename){
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+   // Conservar el identificador TMDB evita falsos duplicados al importar en otro navegador.
+   const rows=[['Título','Título original','Año','País principal','Todos los países','Director','Fecha vista','Comentario','Justificación','Estado','ID TMDB','Fuente']].concat(items.map(m=>[m.title,m.original,m.year,m.countries[0]?cname(m.countries[0]):'',(m.countries||[]).map(cname).join(' / '),m.director,m.seen,m.note,m.why,m.ok===false?'Pendiente':'Revisada',m.tmdbId||'',m.source||'']));
+  downloadFile(filename,'\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv;charset=utf-8');
+}
+$('#dl').onclick=()=>exportCSV(movies,'mi-cine-catalogo.csv');
+$('#sessionDl').onclick=()=>{
+  const added=movies.filter(m=>sessionAddedIDs.has(m.id));
+  if(!added.length){$('#msg').textContent='Todavía no incorporaste películas en esta sesión.';return}
+  exportCSV(added,'mi-cine-sesion-'+new Date().toISOString().slice(0,10)+'.csv');
+};
+
+function chips(){$('#eC').innerHTML=tmp.map((p,i)=>`<span class="chip ${i?'':'main'}" data-i="${i}" style="cursor:pointer">${flag(p)} ${esc(cname(p))}<span class="x" data-x="${i}">✕</span></span>`).join('')||'<span class="mut">Sin países</span>'}
+let isNew=false,editStage=false;
+function openEd(m,nw,stage=false){cur=m;isNew=nw;editStage=stage;tmp=[...(cur.countries||[])];
+  $('#eT').value=cur.title;$('#eO').value=cur.original||'';$('#eY').value=cur.year||'';$('#eD').value=cur.director||'';$('#eF').value=cur.seen||'';$('#eK').value=cur.note||'';$('#whyEdit').textContent=cur.why||'No hay justificación registrada.';$('#eDel').hidden=nw&&!stage;$('#eDel').textContent=stage?'Quitar selección':'Borrar';$('#eH').textContent=stage?'Revisar ficha de TMDB':nw?'Añadir película manualmente':'Editar película';chips();$('#dlg').showModal()}
+$('#grid').onclick=e=>{const c=e.target.closest('.m');if(!c)return;openEd(movies.find(m=>m.id===c.dataset.id),false)};
+$('#man').onclick=()=>openEd({id:uid(),added:Date.now(),title:'',original:'',year:'',countries:[],ok:true},true);
+$('#eC').onclick=e=>{if(e.target.dataset.x!==undefined)tmp.splice(+e.target.dataset.x,1);else{const c=e.target.closest('.chip');if(c&&c.dataset.i){const[p]=tmp.splice(+c.dataset.i,1);tmp.unshift(p)}}chips()};
+$('#eS').onchange=e=>{if(e.target.value&&!tmp.includes(e.target.value))tmp.push(e.target.value);e.target.value='';chips()};
+$('#eNo').onclick=()=>$('#dlg').close();
+$('#eOk').onclick=()=>{const nt=$('#eT').value.trim()||cur.title;if(nt!==cur.title)cur.edT=true;if(JSON.stringify(tmp)!==JSON.stringify(cur.countries||[]))cur.edC=true;if(isNew&&!nt){$('#eT').focus();return}cur.title=nt;cur.year=$('#eY').value.trim();cur.original=$('#eO').value.trim();cur.director=$('#eD').value.trim();cur.seen=$('#eF').value.trim();cur.note=$('#eK').value.trim();cur.countries=tmp;cur.ok=!!tmp.length;if(editStage){cur.edT=cur.edC=true;cur.why=(cur.why||'')+' Revisión manual de la ficha.';renderStage()}else{if(isNew){cur.edT=cur.edC=true;movies.push(cur);sessionAddedIDs.add(cur.id)}put(cur);render()}$('#dlg').close()};
+$('#eDel').onclick=()=>{if(editStage){stageItems=stageItems.filter(m=>m!==cur);renderStage();$('#dlg').close();return}if($('#eDel').textContent==='Borrar'){$('#eDel').textContent='¿Seguro?';return}del(cur.id);$('#dlg').close()};
+const MK={HK:[22.32,114.17],MO:[22.2,113.55],SG:[1.35,103.82],XK:[42.6,20.9],MT:[35.9,14.4],MC:[43.74,7.42],LI:[47.14,9.55],AD:[42.5,1.52],BH:[26.07,50.55],MV:[3.2,73.2],MU:[-20.3,57.55],CV:[16,-24]};
+const UKN=['ENG','SCT','WLS','NIR'];const EXT=['SU','DD','DW','YU','FRY','CS','SCG'];let view='now';
+// Personalización del mapa: las Islas Malvinas se muestran bajo Argentina.
+// Se limita al mapa; no altera los países de producción guardados en las fichas.
+const MALVINAS={code:'FK',country:'AR',name:'Islas Malvinas (Argentina)',coords:[-51.75,-59.0]};
+function setMode(m){mode=m;['','2'].forEach(s=>{$('#mMain'+s).className=m==='main'?'on':'';$('#mAll'+s).className=m==='all'?'on':''});render()}
+$('#mMain').onclick=$('#mMain2').onclick=()=>setMode('main');$('#mAll').onclick=$('#mAll2').onclick=()=>setMode('all');
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.className=x===b?'on':'');$('#vList').hidden=b.dataset.t!=='vList';$('#vMap').hidden=b.dataset.t!=='vMap';drawMap()});
+const hex=h=>{h=h.trim().replace('#','');if(h.length===3)h=[...h].map(x=>x+x).join('');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+const mixc=(a,b,t)=>'#'+a.map((v,i)=>Math.round(v+(b[i]-v)*t).toString(16).padStart(2,'0')).join('');
+let vm=null;
+document.querySelectorAll('#vw button').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('#vw button').forEach(x=>x.className=x===b?'on':'');drawMap()});
+function drawMap(){
+  if($('#vMap').hidden)return;
+  if(vm){try{vm.destroy()}catch(e){}vm=null}$('#map').innerHTML='';
+  if(typeof jsVectorMap==='undefined'){$('#mapNote').textContent='No se pudo cargar el mapa.';return}
+  const cs=getComputedStyle(document.documentElement),ac=hex(cs.getPropertyValue('--ac')),ln=cs.getPropertyValue('--line').trim(),card=cs.getPropertyValue('--card').trim();
+  const c={},uk={},ex={};
+  movies.forEach(m=>{const l=list(m);new Set(l.map(p=>p===MALVINAS.code?MALVINAS.country:UKN.includes(p)?'GB':p)).forEach(p=>c[p]=(c[p]||0)+1);l.forEach(p=>{if(UKN.includes(p))uk[p]=(uk[p]||0)+1})});
+  const mx=Math.max(1,...Object.values(c)),col=n=>mixc(hex(ln),ac,Math.min(1,.3+.7*Math.sqrt(n/mx)));
+  // Solo el mapa actual representa las Malvinas con el color argentino.
+  // En «Países extintos» no aparece ningún marcador ni color para las islas.
+  const malvinasPin={name:MALVINAS.name+' · '+(c.AR||0)+' películas',coords:MALVINAS.coords,
+    style:{initial:{fill:col(c.AR||0),r:5}}};
+  const make=mk=>new jsVectorMap({selector:'#map',map:'world',zoomOnScroll:false,
+    regionStyle:{initial:{fill:ln,stroke:card,strokeWidth:.5},hover:{fillOpacity:.75}},
+    markers:[...mk,...(view==='now'&&c.AR?[malvinasPin]:[])],markerStyle:{initial:{stroke:card,strokeWidth:1.5,strokeOpacity:1},hover:{fillOpacity:.8}},
+    onRegionTooltipShow(e,t,code){
+      if(code===MALVINAS.code){t.text(MALVINAS.name+(c.AR?' · '+c.AR+' películas':''));return}
+      if(view==='ext'){const l=ex[code]||[];t.text(cname(code)+(l.length?': '+l.map(([k,n])=>cname(k)+' '+n).join(' · '):''));return}
+      const n=c[code]||0;t.text(code==='GB'?(n?Object.entries(uk).map(([k,v])=>cname(k)+' '+v).join(' · '):'Reino Unido: 0'):cname(code)+(n?': '+n:''))}});
+  // Si FK existe en el mapa vectorial, recibe exactamente el color de Argentina.
+  const paintMalvinas=()=>{if(vm?.regions?.[MALVINAS.code])vm.regions[MALVINAS.code].element.setStyle('fill',view==='now'&&c.AR?col(c.AR):ln)};
+  const paint=()=>{Object.entries(c).forEach(([code,n])=>{if(vm.regions[code])vm.regions[code].element.setStyle('fill',col(n))});paintMalvinas()};
+  if(view==='ext'){
+    const R={SU:['RU','UA','BY','MD','LT','LV','EE','GE','AM','AZ','KZ','UZ','TM','TJ','KG'],YU:['SI','HR','BA','RS','ME','MK'],FRY:['RS','ME'],CS:['CZ','SK'],DD:['DE'],DW:['DE'],SCG:['RS','ME']};
+    const HU={SU:'#c2452d',YU:'#2d7fc2',FRY:'#366f9c',CS:'#7a4fc2',DD:'#2d9c6a',DW:'#c29a2d',SCG:'#c22d8a'};
+    const mxe=Math.max(1,...Object.keys(R).map(q=>c[q]||0));
+    Object.keys(R).forEach(k=>{if(c[k])R[k].forEach(r=>(ex[r]=ex[r]||[]).push([k,c[k]]))});
+    vm=make([]);
+    Object.entries(ex).forEach(([r,l])=>{if(vm.regions[r]){const[k,n]=l.slice().sort((a,b)=>b[1]-a[1])[0];vm.regions[r].element.setStyle('fill',mixc(hex(ln),hex(HU[k]),Math.min(1,.4+.6*Math.sqrt(n/mxe))))}});
+    paintMalvinas();
+    const on=Object.keys(R).filter(k=>c[k]);
+    $('#mapNote').innerHTML=on.length?on.map(k=>`<span style="color:${HU[k]}">■</span> ${esc(cname(k))} (${c[k]})`).join(' &nbsp; ')+'<br>Solo se pintan las regiones que ocupaban esos países. Donde dos coinciden (Serbia y Montenegro, Alemania) se pinta el que tiene más películas; al pasar el cursor ves todos.':'Aún no tienes películas de países extintos.';
+    return;
+  }
+  vm=make([]);const mk=[],miss=[];
+  Object.entries(c).forEach(([code,n])=>{if(!vm.regions[code]){if(MK[code])mk.push({name:cname(code)+': '+n,coords:MK[code],style:{initial:{fill:col(n),r:6+Math.min(6,n)}}});else if(!EXT.includes(code))miss.push([code,n])}});
+  if(mk.length){vm.destroy();$('#map').innerHTML='';vm=make(mk)}
+  paint();
+  $('#mapNote').textContent=(miss.length?'No se pueden ubicar en este mapa: '+miss.map(([p,n])=>cname(p)+' ('+n+')').join(', ')+'. ':'')+'Cuanto más intenso el color, más películas. El Reino Unido se dibuja junto, con el detalle de cada nación al pasar el cursor. Las Islas Malvinas se muestran como parte de Argentina.'+(EXT.some(k=>c[k])?' Las de países extintos están en la vista «Países extintos».':'');
+}
+
+// TMDB: las consultas ocurren en el navegador; no interviene ningún modelo de IA.
+let apiCredential='',stageItems=[],lastLookups=[],lastCollection=null;
+const TMDB_BASE='https://api.themoviedb.org/3';
+const posterUrl=p=>typeof p==='string'&&/^\/[A-Za-z0-9_.\-]+$/.test(p)?'https://image.tmdb.org/t/p/w92'+p:null;
+const posterHtml=p=>posterUrl(p)?`<img src="${posterUrl(p)}" alt="" loading="lazy">`:'<div class="poster-placeholder"></div>';
+const yearOf=m=>String(m.release_date||'').slice(0,4);
+const apiWait=(id,message)=>{$(id).textContent=message};
+function apiBadge(){ $('#apiMark').textContent=apiCredential?'· Clave cargada':'· Sin conectar' }
+function apiInit(){
+  try{apiCredential=localStorage.getItem('mi-cine-tmdb-credential')||'';$('#apiRemember').checked=!!apiCredential}
+  catch(_){}$('#apiKey').value=apiCredential;apiBadge();
+}
+async function apiRequest(endpoint,params={}){
+  if(!apiCredential)throw Error('Primero ingresá tu clave de TMDB y pulsá Conectar.');
+  const u=new URL(TMDB_BASE+endpoint);
+  Object.entries(params).forEach(([k,v])=>{if(v!==undefined&&v!==null&&v!=='')u.searchParams.set(k,v)});
+  const hdr={Accept:'application/json'};
+  // La clave v3 puede enviarse como query parameter; el Read Access Token usa Bearer.
+  if(apiCredential.includes('.')||apiCredential.length>70)hdr.Authorization='Bearer '+apiCredential;
+  else u.searchParams.set('api_key',apiCredential);
+  const controller=new AbortController(),clock=setTimeout(()=>controller.abort(),25000);
+  try{
+    const resp=await fetch(u.toString(),{headers:hdr,signal:controller.signal,mode:'cors'});
+    if(!resp.ok){if(resp.status===401||resp.status===403)throw Error('TMDB rechazó la clave. Verificá que sea una clave API v3 o un API Read Access Token válido.');if(resp.status===429)throw Error('TMDB está limitando las consultas. Probá nuevamente más tarde.');throw Error('TMDB respondió con error HTTP '+resp.status+'.')}
+    return await resp.json();
+  }catch(e){if(e.name==='AbortError')throw Error('TMDB no respondió. Revisá tu conexión a Internet.');if(e instanceof TypeError)throw Error('No se pudo conectar con TMDB. Comprobá Internet y los permisos de red del navegador; si abriste el archivo con file://, probá desde un servidor local.');throw e}finally{clearTimeout(clock)}
+}
+$('#showKey').onclick=()=>{$('#apiKey').type=$('#apiKey').type==='password'?'text':'password';$('#showKey').textContent=$('#apiKey').type==='password'?'Mostrar':'Ocultar'};
+$('#apiSave').onclick=async()=>{
+  const v=$('#apiKey').value.trim();if(!v){apiWait('#apiStatus','Pegá una clave de TMDB.');return}
+  const prev=apiCredential;apiCredential=v;$('#apiSave').disabled=true;apiWait('#apiStatus','Verificando conexión…');
+  try{await apiRequest('/configuration');
+    if($('#apiRemember').checked){try{localStorage.setItem('mi-cine-tmdb-credential',v)}catch(_){apiWait('#apiStatus','Conectado, pero el navegador no pudo recordar la clave.')}}
+    else {try{localStorage.removeItem('mi-cine-tmdb-credential')}catch(_){}}
+    apiWait('#apiStatus','Conectado a TMDB. Ya podés buscar películas y sagas.');$('#apiPanel').open=false;
+  }catch(e){apiCredential=prev;apiWait('#apiStatus',e.message)}finally{apiBadge();$('#apiSave').disabled=false}
+};
+$('#apiForget').onclick=()=>{apiCredential='';$('#apiKey').value='';$('#apiRemember').checked=false;try{localStorage.removeItem('mi-cine-tmdb-credential')}catch(_){};apiBadge();apiWait('#apiStatus','Clave olvidada en este navegador.');$('#apiPanel').open=true};
+$('#apiRemember').onchange=()=>{if(!apiCredential)return;try{if($('#apiRemember').checked)localStorage.setItem('mi-cine-tmdb-credential',apiCredential);else localStorage.removeItem('mi-cine-tmdb-credential')}catch(_){apiWait('#apiStatus','No se pudo cambiar el almacenamiento de la clave.')}};
+
+const lookResult=(m,kind)=>`<div class="result">${posterHtml(m.poster_path)}<div class="info"><strong>${esc(m.title||m.name||'Sin título')}</strong><span class="mut">${esc(yearOf(m)||m.original_name||'')}${m.original_title&&m.original_title!==m.title?' · '+esc(m.original_title):''}</span></div><button data-find-id="${Number(m.id)}" data-kind="${kind}">${kind==='collection'?'Ver películas':'Seleccionar'}</button></div>`;
+async function doLookup(){
+  const q=$('#lookupQ').value.trim(),type=$('#lookupType').value;
+  if(!q){apiWait('#lookupStatus','Ingresá un título o nombre de saga.');return}
+  $('#lookupBtn').disabled=true;$('#lookupResults').innerHTML='';apiWait('#lookupStatus','Buscando en TMDB…');
+  try{
+    const data=await apiRequest('/search/'+(type==='collection'?'collection':'movie'),{query:q,language:'es-AR',include_adult:'false',page:1});
+    lastLookups=(data.results||[]).slice(0,12);
+    $('#lookupResults').innerHTML=lastLookups.map(x=>lookResult(x,type)).join('')||'<p class="mut">No se encontraron resultados.</p>';
+    apiWait('#lookupStatus',`${data.total_results||0} resultado(s) en TMDB. Elegí el correcto.`);
+  }catch(e){apiWait('#lookupStatus',e.message)}finally{$('#lookupBtn').disabled=false}
+}
+$('#lookupBtn').onclick=doLookup;
+$('#lookupQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doLookup()}});
+$('#lookupType').onchange=()=>{$('#lookupResults').innerHTML='';apiWait('#lookupStatus','')};
+$('#lookupResults').onclick=async e=>{
+  const b=e.target.closest('[data-find-id]');if(!b)return;
+  const id=Number(b.dataset.findId);
+  if(b.dataset.kind==='collection'){
+    b.disabled=true;apiWait('#lookupStatus','Cargando la colección…');
+    try{
+      const c=await apiRequest('/collection/'+id,{language:'es-AR'});lastCollection=c;
+      const movies=(c.parts||[]).filter(x=>x.id&&x.media_type!=='tv').sort((a,b)=>String(a.release_date||'9999').localeCompare(String(b.release_date||'9999')));
+      $('#lookupResults').innerHTML=`<div><strong>${esc(c.name)}</strong><p class="mut">Seleccioná las películas que hayas visto. Algunas colecciones incluyen derivados o cortometrajes.</p></div>`+
+        movies.map(m=>`<div class="result"><label style="flex:1"> <input type="checkbox" class="colCheck" value="${Number(m.id)}" checked>${posterHtml(m.poster_path)}<span class="info"><strong>${esc(m.title)}</strong><span class="mut">${esc(yearOf(m))}</span></span></label></div>`).join('')+
+        '<div class="row"><button class="p" id="collectionStage">Preparar películas seleccionadas</button><button id="collectionBack">Volver a resultados</button></div>';
+      apiWait('#lookupStatus',movies.length+' película(s) encontradas en la colección.');
+    }catch(e){apiWait('#lookupStatus',e.message)}finally{b.disabled=false}
+  }else{
+    b.disabled=true;try{await stageIds([id])}finally{b.disabled=false}
+  }
+};
+$('#lookupResults').addEventListener('click',async e=>{
+ if(e.target.id==='collectionStage'){
+   const ids=[...$('#lookupResults').querySelectorAll('.colCheck:checked')].map(n=>Number(n.value));
+   if(!ids.length){apiWait('#lookupStatus','Seleccioná al menos una película.');return}
+   e.target.disabled=true;try{await stageIds(ids)}finally{e.target.disabled=false}
+ }else if(e.target.id==='collectionBack')doLookup();
+});
+
+const yearFromLine=x=>{const m=x.match(/(?:^|[\s(])((?:18|19|20)\d{2})\)?\s*$/);return m?{query:x.slice(0,m.index).trim().replace(/[([]\s*$/,''),year:m[1]}:{query:x,year:''}};
+$('#bulkBtn').onclick=async()=>{
+  const lines=$('#bulkText').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(!lines.length){apiWait('#batchStatus','Escribí al menos un título.');return}
+  $('#bulkBtn').disabled=true;$('#bulkResults').innerHTML='';apiWait('#batchStatus','Buscando '+lines.length+' título(s)…');
+  let groups=[];
+  try{
+    for(let i=0;i<lines.length;i++){
+      const {query,year}=yearFromLine(lines[i]);
+      try{const d=await apiRequest('/search/movie',{query,year:year||undefined,language:'es-AR',include_adult:'false',page:1});
+        groups.push({line:lines[i],found:(d.results||[]).slice(0,7)});
+      }catch(e){groups.push({line:lines[i],found:[],err:e.message});if(e.message.includes('clave')||e.message.includes('Internet'))break}
+      apiWait('#batchStatus',`Buscados ${groups.length} de ${lines.length} títulos.`);
+    }
+    $('#bulkResults').innerHTML=groups.map((g,i)=>`<div class="result"><div class="info"><strong>${esc(g.line)}</strong><select class="batchPick" data-i="${i}" aria-label="Seleccionar coincidencia para ${esc(g.line)}"><option value="">${g.found.length?'Omitir esta línea':'No se encontraron coincidencias'}</option>${g.found.map(m=>`<option value="${Number(m.id)}">${esc(m.title)} (${esc(yearOf(m)||'s/f')})</option>`).join('')}</select>${g.err?'<span class="warn">'+esc(g.err)+'</span>':''}</div></div>`).join('')+(groups.some(g=>g.found.length)?'<div class="row"><button id="bulkStage" class="p">Preparar las coincidencias elegidas</button></div>':'');
+    for(const s of $('#bulkResults').querySelectorAll('.batchPick'))if(s.options.length>1)s.selectedIndex=1;
+    apiWait('#batchStatus','Revisá las coincidencias: podés cambiar cada opción o elegir Omitir.');
+  }finally{$('#bulkBtn').disabled=false}
+};
+$('#bulkResults').addEventListener('click',async e=>{
+  if(e.target.id!=='bulkStage')return;
+  const ids=[...$('#bulkResults').querySelectorAll('.batchPick')].map(s=>Number(s.value)).filter(Boolean);
+  if(!ids.length){apiWait('#batchStatus','No seleccionaste ninguna coincidencia.');return}
+  e.target.disabled=true;try{await stageIds(ids)}finally{e.target.disabled=false}
+});
+
+const historicallyUncertain=(code,y)=>{
+  if(!y)return false;
+  if(y<=1991&&y>=1922&&['RU','UA','BY','MD','LT','LV','EE','GE','AM','AZ','KZ','UZ','TM','TJ','KG'].includes(code))return true;
+  if(y>=1949&&y<=1990&&code==='DE')return true;
+  if(y<=1992&&['CZ','SK'].includes(code))return true;
+  if(y>=1918&&y<=2006&&['RS','ME','HR','SI','BA','MK'].includes(code))return true;
+  return false;
+};
+function draftFromTmdb(data){
+ const year=yearOf(data),raw=(data.production_countries||[]).map(x=>x.iso_3166_1).filter(Boolean),countryIds=raw.filter(x=>x!=='GB'&&x!=='UK'&&ALL.includes(x));
+ const countries=cl(countryIds),warnings=[];
+ if(raw.includes('GB')||raw.includes('UK'))warnings.push('Reino Unido: elegí Inglaterra, Escocia, Gales o Irlanda del Norte.');
+ if(!countries.length)warnings.push('Falta identificar el país principal.');
+ if(countries.length>1)warnings.push('Comprobá el orden: TMDB no determina la nacionalidad cultural principal.');
+ if(countryIds.some(c=>historicallyUncertain(c,Number(year))))warnings.push('Puede corresponder a un Estado histórico: revisá el año y la producción.');
+ if(raw.some(c=>!ALL.includes(c)&&c!=='GB'&&c!=='UK'))warnings.push('TMDB incluye un código de país que no se pudo interpretar.');
+ const original=String(data.original_title||data.title||'').trim(),roman= /[^\u0000-\u024f\u1e00-\u1eff\u2000-\u206f\u2e00-\u2e7f\u3000-\u303f]/u.test(original);
+ if(roman)warnings.push('Título en alfabeto no latino: comprobá la romanización y el título español.');
+ const directors=(data.credits?.crew||[]).filter(x=>x.job==='Director').map(x=>x.name).filter(Boolean).join(' / ');
+ return {id:uid(),tmdbId:Number(data.id),source:'TMDB',title:roman?(data.title||original):original,original:original,year,poster:data.poster_path||'',director:directors,seen:'',note:'',countries,rawCountries:raw,ok:!warnings.length,edT:false,edC:false,warnings,
+    why:`Ficha obtenida de TMDB (ID ${Number(data.id)}). Países de producción registrados: ${raw.length?raw.join(', '):'sin información'}. TMDB no verifica por sí mismo la nacionalidad cultural principal ni los Estados históricos.`};
+}
+async function stageIds(ids){
+ const existing=new Set(stageItems.map(m=>m.tmdbId));
+ const wanted=[...new Set(ids.map(Number))].filter(id=>id&&!existing.has(id));
+ if(!wanted.length){apiWait('#stageStatus','Todas esas películas ya están seleccionadas.');return}
+ let added=0,failed=[];
+ apiWait('#stageStatus',`Consultando las fichas de ${wanted.length} película(s)…`);
+ for(let i=0;i<wanted.length;i+=4){
+    const chunk=wanted.slice(i,i+4);
+    const results=await Promise.all(chunk.map(id=>apiRequest('/movie/'+id,{language:'es-AR',append_to_response:'credits'}).then(d=>({id,data:d})).catch(e=>({id,error:e.message}))));
+    for(const item of results){if(item.data){stageItems.push(draftFromTmdb(item.data));added++}else failed.push(item.id+' ('+item.error+')')}
+    renderStage();apiWait('#stageStatus',`Preparadas ${added} de ${wanted.length} película(s).`);
+ }
+ if(failed.length)apiWait('#stageStatus',`Preparadas ${added}; errores: ${failed.join(' · ')}`);
+ // Al seleccionar resultados de TMDB, llevar al usuario directamente al botón para incorporarlos.
+ if(added>0){
+   requestAnimationFrame(()=>{
+     const btn=$('#stageAdd');
+     if(btn&&!$('#stageWrap').hidden){
+       const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+       btn.scrollIntoView({behavior:reduced?'auto':'smooth',block:'center',inline:'nearest'});
+     }
+   });
+ }
+}
+function mappedWithBritish(m,code){
+ const raw=m.rawCountries||[],mapped=raw.map(c=>(c==='GB'||c==='UK')?code:c).filter(c=>ALL.includes(c));
+ m.countries=cl(mapped);m.ok=false;m.warnings=(m.warnings||[]).filter(x=>!x.startsWith('Reino Unido:')&&!x.startsWith('Falta identificar el país'));
+ if(m.countries.length>1&&!m.warnings.some(x=>x.startsWith('Comprobá el orden')))m.warnings.push('Comprobá el orden: TMDB no determina la nacionalidad cultural principal.');
+}
+function renderStage(){
+ const w=$('#stageWrap');w.hidden=!stageItems.length;if(!stageItems.length)return;
+ $('#stageCount').textContent=`(${stageItems.length})`;
+ $('#stageUKRow').hidden=!stageItems.some(m=>(m.rawCountries||[]).some(c=>c==='GB'||c==='UK'));
+ $('#stageItems').innerHTML=stageItems.map((m,i)=>{
+  const duplicate=isDuplicate(m);
+  const warn= m.ok===false?(m.warnings&&m.warnings.length?m.warnings.join(' '):'Revisar ficha.'):'';
+  const brit=(m.rawCountries||[]).some(c=>c==='GB'||c==='UK');
+  return `<div class="result">${posterHtml(m.poster)}<div class="info"><strong>${esc(m.title)}</strong><span class="mut">${esc(m.year||'Año desconocido')}${m.director?' · Dir. '+esc(m.director):''}</span>`+
+    `<div>${m.countries.map((c,j)=>`<span class="chip ${j===0?'main':''}">${flag(c)} ${esc(cname(c))}</span>`).join('')||'<span class="chip">Sin país</span>'}</div>`+
+    (duplicate?'<div class="warn">Ya está en tu catálogo; se omitirá.</div>':'')+
+    (warn?'<div class="warn">'+esc(warn)+'</div>':'')+
+    (brit?`<label class="mut">Nación británica: <select data-brit="${i}"><option value="">Elegir…</option>${['ENG','SCT','WLS','NIR'].map(c=>`<option value="${c}" ${m.countries.includes(c)?'selected':''}>${esc(cname(c))}</option>`).join('')}</select></label>`:'')+
+    `<div class="row"><button data-edit="${i}">Revisar / editar</button><button data-remove="${i}">Quitar</button></div></div></div>`;
+ }).join('');
+ const available=stageItems.filter(m=>!isDuplicate(m)).length;
+ $('#stageAdd').textContent=`Añadir ${available} al catálogo`;
+ $('#stageAdd').disabled=!available;
+}
+$('#stageItems').onclick=e=>{const btn=e.target.closest('button');if(!btn)return;
+ const idx=btn.dataset.edit!==undefined?Number(btn.dataset.edit):btn.dataset.remove!==undefined?Number(btn.dataset.remove):-1;
+ if(idx<0||!stageItems[idx])return;
+ if(btn.dataset.edit!==undefined)openEd(stageItems[idx],false,true);
+ else {stageItems.splice(idx,1);renderStage()}
+};
+$('#stageItems').onchange=e=>{const el=e.target;if(el.dataset.brit===undefined)return;
+ const index=Number(el.dataset.brit),m=stageItems[index];if(!m||!el.value)return;
+ mappedWithBritish(m,el.value);renderStage();
+};
+$('#ukAll').onclick=()=>{stageItems.filter(m=>(m.rawCountries||[]).some(c=>c==='GB'||c==='UK')).forEach(m=>mappedWithBritish(m,'ENG'));renderStage();apiWait('#stageStatus','Asignaste Inglaterra provisionalmente. Revisá los países principales antes de añadir.')};
+$('#stageClear').onclick=()=>{stageItems=[];renderStage();apiWait('#stageStatus','Selección vaciada.')};
+$('#stageAdd').onclick=()=>{
+ const toAdd=stageItems.filter(m=>!isDuplicate(m));
+ if(!toAdd.length){apiWait('#stageStatus','No hay películas nuevas para añadir.');return}
+ const pending=toAdd.filter(m=>!m.ok).length;
+ const result=importRecords(toAdd);
+ stageItems=[];renderStage();
+ apiWait('#msg',`${result.added} película(s) añadida(s).${pending?' '+pending+' pendiente(s) de revisión de países o títulos.':''}`);
+};
+apiInit();
+
+init();
+updateStickyBar();
+</script></body></html>
