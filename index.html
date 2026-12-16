@@ -79,6 +79,18 @@ dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}.x{
 @media(max-width:600px){.mini-stats-inner{gap:12px;justify-content:space-between}.mini-brand{display:none}.mini-counter{gap:4px}.mini-counter strong{font-size:24px}.mini-counter span{font-size:11px}.mini-stats button{font-size:12px;padding:7px 10px;margin-left:auto}}
 @media(max-width:370px){.mini-counter{flex-direction:column;gap:0;line-height:1.1}.mini-counter strong{font-size:22px}.mini-stats-inner{gap:8px}}
 @media(prefers-reduced-motion:reduce){.mini-stats{transition:none}}
+/* Organización manual del catálogo: accesible también desde celulares. */
+.order-help{padding:12px 14px;margin:6px 0 12px}
+.order-help p{margin:3px 0;font-size:13px;color:var(--mut)}
+.order-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:7px 9px;background:var(--bg);border-bottom:1px solid var(--line)}
+.order-actions .order-num{font-weight:700;color:var(--ac);margin-right:auto;white-space:nowrap}
+.order-actions button{font-size:12px;padding:4px 9px;border-radius:8px}
+.order-actions .order-grab{color:var(--mut);font-size:12px;cursor:grab;user-select:none}
+#grid.reordering .m{cursor:grab}
+#grid .m.dragging{opacity:.4}
+#grid .m.drop-target{outline:3px solid var(--ac);outline-offset:-3px}
+#orderToggle.on{background:var(--ac);color:white;border-color:var(--ac)}
+#moveDlg input{max-width:180px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.6.0/dist/jsvectormap.min.js"></script><script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.6.0/dist/maps/world.js"></script></head><body><main>
 <div class="hero" id="heroStats"><h1>Películas <em>con Michina</em></h1>
@@ -144,7 +156,8 @@ dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}.x{
 <div class="card"><h2 style="margin:0">Por país</h2>
 <div class="seg"><button id="mMain" class="on">Solo país principal</button><button id="mAll">Con coproducciones</button></div>
 <div id="bars"></div></div>
-<div><div class="row" style="margin:0 0 12px"><input id="q" placeholder="Buscar en tu lista…" style="flex:1;min-width:160px"><button id="clr" hidden></button><button id="rv" hidden>Mostrar pendientes</button></div>
+<div><div class="row" style="margin:0 0 12px"><input id="q" placeholder="Buscar en tu lista…" style="flex:1;min-width:160px"><button id="clr" hidden></button><button id="rv" hidden>Mostrar pendientes</button><button id="orderToggle" type="button" aria-pressed="false">Reordenar películas</button></div>
+<div class="card order-help" id="orderHelp" hidden><strong>Ordenar películas</strong><p>Arrastrá una ficha (en computadora), usá las flechas ↑ ↓ o elegí «Mover…» para indicar su posición exacta. La primera película de la lista es la posición 1.</p><p>Los cambios se guardan automáticamente y se conservan en el CSV y el respaldo JSON.</p></div>
 <div class="grid" id="grid"></div></div></div></div>
 <div id="vMap" hidden><div class="card"><div class="seg" id="vw" style="margin-right:10px"><button class="on" data-v="now">Mapa actual</button><button data-v="ext">Países extintos</button></div><div class="seg"><button id="mMain2" class="on">Solo país principal</button><button id="mAll2">Con coproducciones</button></div><div id="map" style="height:min(62vh,520px)"></div><p class="mut" id="mapNote" style="margin-bottom:0"></p></div></div>
 
@@ -154,6 +167,7 @@ dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}.x{
 <label>Justificación de la clasificación</label><div id="whyEdit" class="mut"></div>
 <select id="eS" style="margin-top:10px"><option value="">+ Añadir país…</option></select>
 <div class="row"><button class="p" id="eOk">Guardar</button><button id="eNo">Cancelar</button><button id="eDel" style="margin-left:auto">Borrar</button></div></dialog>
+<dialog id="moveDlg"><h2 style="margin:0 0 8px">Mover película</h2><p id="moveTitle" style="margin:0 0 10px"></p><label for="movePosition">Nueva posición en tu lista</label><input id="movePosition" type="number" min="1" step="1" inputmode="numeric" required><p class="mut" id="moveHint"></p><div class="row"><button class="p" id="moveConfirm" type="button">Mover aquí</button><button id="moveCancel" type="button">Cancelar</button></div></dialog>
 
 <div class="mut provider" aria-label="Créditos de datos de TMDB"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="Logo TMDB" loading="lazy"></a><span>Datos cinematográficos de <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">The Movie Database</a>.<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</span></div>
 </main>
@@ -183,7 +197,7 @@ const countryCode=value=>{
 };
 $('#eS').innerHTML+=ALL.map(c=>`<option value="${c}">${flag(c)} ${esc(cname(c))}</option>`).join('');
 
-let movies=[],mode='main',sel=null,cur=null,tmp=[],onlyPending=false;
+let movies=[],mode='main',sel=null,cur=null,tmp=[],onlyPending=false,reorderMode=false,moveTargetId=null,dragMovieId=null;
 // Las incorporaciones de esta sesión no se confunden con el catálogo recuperado al abrir.
 const sessionAddedIDs=new Set();
 function updateStickyBar(){
@@ -220,13 +234,26 @@ function init(){
       if(!String(m.why||'').includes(msg)){m.why=[m.why,msg].filter(Boolean).join(' ');changed=true}
     }
   });
+  // Los catálogos antiguos usaban la fecha de incorporación como orden.
+  // Migración única: conservar exactamente el orden que ya se mostraba.
+  const unordered=movies.filter(m=>m.order===undefined||m.order===null||!Number.isFinite(Number(m.order)));
+  if(unordered.length===movies.length&&movies.length){
+    movies.sort((a,b)=>(a.added||0)-(b.added||0));
+    movies.forEach((m,i)=>m.order=i+1);changed=true;
+  }else if(unordered.length){
+    let next=Math.max(0,...movies.filter(m=>!unordered.includes(m)).map(m=>Number(m.order)||0));
+    unordered.sort((a,b)=>(a.added||0)-(b.added||0)).forEach(m=>{m.order=++next});changed=true;
+  }
   if(changed)localSave();
   render();
   if(uncertain)$('#msg').textContent=uncertain+' película(s) con el antiguo código AN requieren revisar el país; no se asignó uno incorrecto.';
 }
 const list=m=>m.countries&&m.countries.length?(mode==='all'?m.countries:[m.countries[0]]):['??'];
+// La propiedad «order» determina el orden del catálogo; «added» solo es histórica.
+const nextMovieOrder=()=>Math.max(0,...movies.map(m=>Number(m.order)||0))+1;
+const displayedMovies=()=>movies.slice().sort((a,b)=>(Number(b.order)||0)-(Number(a.order)||0));
 function render(){
-  movies.sort((a,b)=>(a.added||0)-(b.added||0));
+  movies.sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0)||(a.added||0)-(b.added||0));
   const c={};movies.forEach(m=>list(m).forEach(p=>c[p]=(c[p]||0)+1));
   const cs=Object.entries(c).sort((a,b)=>b[1]-a[1]||cname(a[0]).localeCompare(cname(b[0]),'es')),mx=cs.length?cs[0][1]:1;
   const countryCount=cs.filter(x=>x[0]!=='??').length;
@@ -239,13 +266,85 @@ function render(){
   if(onlyPending&&!movies.some(m=>m.ok===false))onlyPending=false;$('#rv').hidden=!movies.some(m=>m.ok===false);$('#rv').textContent=onlyPending?'Ver todas':'Mostrar pendientes';$('#clr').hidden=!sel;if(sel)$('#clr').textContent='✕ '+cname(sel);
   const q=$('#q').value.toLowerCase();
   const v=movies.filter(m=>(!onlyPending||m.ok===false)&&(!sel||list(m).includes(sel))&&(!q||((m.title||'')+' '+(m.original||'')+' '+(m.director||'')).toLowerCase().includes(q))).reverse();
-  $('#grid').innerHTML=v.map(m=>{let h=0;for(const ch of m.id)h=(h*31+ch.charCodeAt())%360;
-    return `<div class="m" data-id="${m.id}"><div class="band" style="background:linear-gradient(135deg,hsl(${h} 45% 38%),hsl(${(h+40)%360} 50% 28%))">${esc(m.year||'—')}</div><div class="bd"><h3>${esc(m.title)}</h3>${m.original&&m.original!==m.title?`<div class="mut">${esc(m.original)}</div>`:''}${m.director?`<div class="mut">Dir. ${esc(m.director)}</div>`:''}${m.seen?`<div class="mut">Vista: ${esc(m.seen)}</div>`:''}${m.ok===false?'<div class="warn">Revisa si es la correcta</div>':''}<div>${(m.countries||[]).map((p,i)=>`<span class="chip ${i?'':'main'}">${flag(p)} ${esc(cname(p))}</span>`).join('')||'<span class="chip">Sin país</span>'}</div></div></div>`}).join('')||(movies.length?'<p class="mut">Nada coincide.</p>':'');if(typeof drawMap==='function')drawMap();
+  $('#grid').classList.toggle('reordering',reorderMode);
+  $('#grid').innerHTML=v.map((m,i)=>{let h=0;for(const ch of m.id)h=(h*31+ch.charCodeAt())%360;
+    const orderTools=reorderMode?`<div class="order-actions"><span class="order-num">N.º ${i+1}</span><span class="order-grab" title="Arrastrá para cambiar de lugar">⠿</span><button type="button" data-order-action="up" title="Subir una posición" ${i===0?'disabled':''}>↑</button><button type="button" data-order-action="down" title="Bajar una posición" ${i===v.length-1?'disabled':''}>↓</button><button type="button" data-order-action="exact">Mover…</button></div>`:'';
+    return `<div class="m" data-id="${m.id}" ${reorderMode?'draggable="true"':''}>${orderTools}<div class="band" style="background:linear-gradient(135deg,hsl(${h} 45% 38%),hsl(${(h+40)%360} 50% 28%))">${esc(m.year||'—')}</div><div class="bd"><h3>${esc(m.title)}</h3>${m.original&&m.original!==m.title?`<div class="mut">${esc(m.original)}</div>`:''}${m.director?`<div class="mut">Dir. ${esc(m.director)}</div>`:''}${m.seen?`<div class="mut">Vista: ${esc(m.seen)}</div>`:''}${m.ok===false?'<div class="warn">Revisa si es la correcta</div>':''}<div>${(m.countries||[]).map((p,i)=>`<span class="chip ${i?'':'main'}">${flag(p)} ${esc(cname(p))}</span>`).join('')||'<span class="chip">Sin país</span>'}</div></div></div>`}).join('')||(movies.length?'<p class="mut">Nada coincide.</p>':'');if(typeof drawMap==='function')drawMap();
 }
 $('#mMain').onclick=()=>{mode='main';$('#mMain').className='on';$('#mAll').className='';render()};
 $('#mAll').onclick=()=>{mode='all';$('#mAll').className='on';$('#mMain').className='';render()};
 $('#q').oninput=render;$('#clr').onclick=()=>{sel=null;render()};$('#rv').onclick=()=>{onlyPending=!onlyPending;render()};
-$('#bars').onclick=e=>{const b=e.target.closest('.bar');if(b){sel=sel===b.dataset.p?null:b.dataset.p;render()}};
+$('#bars').onclick=e=>{if(reorderMode)return;const b=e.target.closest('.bar');if(b){sel=sel===b.dataset.p?null:b.dataset.p;render()}};
+
+function setReorder(active){
+  if(VIEW_FILE!==null)return;
+  reorderMode=active;
+  if(active){sel=null;onlyPending=false;$('#q').value=''}
+  $('#q').disabled=active;
+  $('#orderHelp').hidden=!active;
+  $('#orderToggle').textContent=active?'Terminar de ordenar':'Reordenar películas';
+  $('#orderToggle').classList.toggle('on',active);
+  $('#orderToggle').setAttribute('aria-pressed',String(active));
+  render();
+}
+$('#orderToggle').onclick=()=>setReorder(!reorderMode);
+
+// «index» es la posición visible, empezando en 0.
+function moveMovieTo(id,index){
+  if(!reorderMode||VIEW_FILE!==null)return;
+  const order=displayedMovies(),from=order.findIndex(m=>m.id===id);
+  if(from<0||!Number.isInteger(index)||index<0||index>=order.length)return;
+  if(from===index)return;
+  const [item]=order.splice(from,1);order.splice(index,0,item);
+  order.forEach((m,i)=>{m.order=order.length-i});
+  movies=order.reverse();
+  localSave();render();
+}
+$('#moveCancel').onclick=()=>$('#moveDlg').close();
+$('#moveConfirm').onclick=()=>{
+  const input=$('#movePosition'),pos=Number(input.value);
+  if(!Number.isInteger(pos)||pos<1||pos>movies.length){input.setCustomValidity('Elegí una posición entre 1 y '+movies.length);input.reportValidity();return}
+  input.setCustomValidity('');
+  const id=moveTargetId;
+  $('#moveDlg').close();moveTargetId=null;
+  moveMovieTo(id,pos-1);
+  // Ubicar la ficha movida sin que el usuario tenga que encontrarla otra vez.
+  requestAnimationFrame(()=>{
+    const card=[...$('#grid').querySelectorAll('.m')].find(el=>el.dataset.id===id);
+    card?.scrollIntoView({behavior:'smooth',block:'center'});
+  });
+};
+$('#movePosition').addEventListener('input',()=>$('#movePosition').setCustomValidity(''));
+$('#movePosition').addEventListener('keydown',e=>{if(e.key==='Enter'){$('#moveConfirm').click()}});
+$('#moveDlg').addEventListener('close',()=>moveTargetId=null);
+
+// Arrastrar y soltar para escritorio; en celular se usan flechas o posición.
+$('#grid').addEventListener('dragstart',e=>{
+  if(!reorderMode)return;
+  const card=e.target.closest('.m');if(!card)return;
+  dragMovieId=card.dataset.id;
+  e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragMovieId);
+  card.classList.add('dragging');
+});
+$('#grid').addEventListener('dragover',e=>{
+  if(!reorderMode||!dragMovieId)return;
+  const card=e.target.closest('.m');
+  $('#grid').querySelectorAll('.drop-target').forEach(el=>el.classList.remove('drop-target'));
+  if(card&&card.dataset.id!==dragMovieId){e.preventDefault();e.dataTransfer.dropEffect='move';card.classList.add('drop-target')}
+});
+$('#grid').addEventListener('drop',e=>{
+  if(!reorderMode||!dragMovieId)return;
+  const target=e.target.closest('.m');
+  if(target&&target.dataset.id!==dragMovieId){
+    e.preventDefault();moveMovieTo(dragMovieId,displayedMovies().findIndex(m=>m.id===target.dataset.id));
+  }
+  dragMovieId=null;
+  $('#grid').querySelectorAll('.drop-target,.dragging').forEach(el=>el.classList.remove('drop-target','dragging'));
+});
+$('#grid').addEventListener('dragend',()=>{
+  dragMovieId=null;
+  $('#grid').querySelectorAll('.drop-target,.dragging').forEach(el=>el.classList.remove('drop-target','dragging'));
+});
 
 const cl=a=>[...new Set((Array.isArray(a)?a:[]).map(countryCode).filter(Boolean))];
 // Unicode completo: conservar kanji, hangul, cirílico, chino, árabe, etc.
@@ -290,6 +389,8 @@ function normalizeMovie(item,idx){
    const review=ambiguous?'Código histórico AN sin equivalente único (CW / SX / BQ): revisar manualmente.':'';
    return {
      id:uid(),added:Date.now()+idx,title,original,year,countries,
+     _importPosition:Number(item.position)>0?Number(item.position):null,
+     _importOrder:Number(item.order)>0?Number(item.order):null,
     director:String(item.director||'').trim(),seen:String(item.seen||'').trim(),
     note:String(item.note||item.comment||'').trim(),
      why:[String(item.why||'').trim(),review].filter(Boolean).join(' '),ok:item.ok!==false&&countries.length>0&&!countries.includes('??'),
@@ -300,8 +401,17 @@ function importRecords(items){
   if(!Array.isArray(items)||!items.length)throw Error('No se encontró ninguna ficha para importar.');
   // Check the entire file before importing anything.
   const incoming=items.map(normalizeMovie);
-  let added=0,duplicates=0,pending=0;
-  for(const m of incoming){if(isDuplicate(m)){duplicates++;continue}movies.push(m);sessionAddedIDs.add(m.id);added++;if(m.ok===false)pending++}
+  // Los CSV nuevos tienen posición visible (1=primera). Los JSON usan «order».
+  // Un CSV antiguo sin posición conserva el mismo orden que tenía al exportarse.
+  if(incoming.every(m=>m._importPosition!==null))incoming.sort((a,b)=>b._importPosition-a._importPosition);
+  else if(incoming.every(m=>m._importOrder!==null))incoming.sort((a,b)=>a._importOrder-b._importOrder);
+  let added=0,duplicates=0,pending=0,next=nextMovieOrder();
+  for(const m of incoming){
+    delete m._importPosition;delete m._importOrder;
+    if(isDuplicate(m)){duplicates++;continue}
+    m.order=next++;movies.push(m);sessionAddedIDs.add(m.id);added++;
+    if(m.ok===false)pending++;
+  }
   localSave();render();
   $('#msg').textContent=`Se importaron ${added} película(s)`+(duplicates?`; ${duplicates} duplicada(s) omitida(s)`:'')+'.'+(pending?' '+pending+' ficha(s) quedaron marcadas para revisar.':'');
   return {added,duplicates};
@@ -361,6 +471,7 @@ function csvParse(s){
      const unresolved=unknownInRow.length>0||mapped.includes('??');
      return {title:get(r,'Título','Titulo','Title','title'),original:get(r,'Título original','Titulo original','original'),year:get(r,'Año','Ano','Year','year'),countries:mapped,
        tmdbId:get(r,'ID TMDB','TMDB ID','tmdbId'),source:get(r,'Fuente','source'),
+       position:get(r,'Posición','Posicion','Orden','Position'),
        director:get(r,'Director','director'),seen:get(r,'Fecha vista','Fecha en que la viste','seen'),note:get(r,'Comentario','note'),
        why:[get(r,'Justificación','Justificacion','why'),unresolved?'País no identificado en la importación: '+unknownInRow.join(', ')+'; revisar manualmente.':''].filter(Boolean).join(' '),
        ok:!unresolved&&normText(get(r,'Estado','ok'))!=='pendiente'};
@@ -446,7 +557,8 @@ $('#backup').onclick=()=>downloadFile('mi-cine-respaldo.json',JSON.stringify({ve
 function exportCSV(items,filename){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
    // Conservar el identificador TMDB evita falsos duplicados al importar en otro navegador.
-   const rows=[['Título','Título original','Año','País principal','Todos los países','Director','Fecha vista','Comentario','Justificación','Estado','ID TMDB','Fuente']].concat(items.map(m=>[m.title,m.original,m.year,m.countries[0]?cname(m.countries[0]):'',(m.countries||[]).map(cname).join(' / '),m.director,m.seen,m.note,m.why,m.ok===false?'Pendiente':'Revisada',m.tmdbId||'',m.source||'']));
+   const sorted=items.slice().sort((a,b)=>(Number(b.order)||0)-(Number(a.order)||0));
+   const rows=[['Título','Título original','Año','País principal','Todos los países','Director','Fecha vista','Comentario','Justificación','Estado','ID TMDB','Fuente','Posición']].concat(sorted.map((m,i)=>[m.title,m.original,m.year,m.countries[0]?cname(m.countries[0]):'',(m.countries||[]).map(cname).join(' / '),m.director,m.seen,m.note,m.why,m.ok===false?'Pendiente':'Revisada',m.tmdbId||'',m.source||'',i+1]));
   downloadFile(filename,'\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv;charset=utf-8');
 }
 $('#dl').onclick=()=>exportCSV(movies,'mi-cine-catalogo.csv');
@@ -460,12 +572,32 @@ function chips(){$('#eC').innerHTML=tmp.map((p,i)=>`<span class="chip ${i?'':'ma
 let isNew=false,editStage=false;
 function openEd(m,nw,stage=false){cur=m;isNew=nw;editStage=stage;tmp=[...(cur.countries||[])];
   $('#eT').value=cur.title;$('#eO').value=cur.original||'';$('#eY').value=cur.year||'';$('#eD').value=cur.director||'';$('#eF').value=cur.seen||'';$('#eK').value=cur.note||'';$('#whyEdit').textContent=cur.why||'No hay justificación registrada.';$('#eDel').hidden=nw&&!stage;$('#eDel').textContent=stage?'Quitar selección':'Borrar';$('#eH').textContent=stage?'Revisar ficha de TMDB':nw?'Añadir película manualmente':'Editar película';chips();$('#dlg').showModal()}
-$('#grid').onclick=e=>{const c=e.target.closest('.m');if(!c)return;openEd(movies.find(m=>m.id===c.dataset.id),false);if(VIEW_FILE!==null){$('#eDel').hidden=true;$('#eH').textContent='Ficha de la película'}};
+$('#grid').onclick=e=>{
+  const c=e.target.closest('.m');if(!c)return;
+  if(reorderMode){
+    const b=e.target.closest('[data-order-action]');if(!b)return;
+    const id=c.dataset.id,pos=displayedMovies().findIndex(m=>m.id===id);
+    if(b.dataset.orderAction==='up')moveMovieTo(id,pos-1);
+    else if(b.dataset.orderAction==='down')moveMovieTo(id,pos+1);
+    else if(b.dataset.orderAction==='exact'){
+      moveTargetId=id;
+      const m=movies.find(x=>x.id===id);
+      $('#moveTitle').textContent=m.title+' ('+(m.year||'sin año')+')';
+      $('#movePosition').value=pos+1;
+      $('#movePosition').max=movies.length;
+      $('#moveHint').textContent='Posición actual: '+(pos+1)+' de '+movies.length+'.';
+      $('#moveDlg').showModal();$('#movePosition').focus();$('#movePosition').select();
+    }
+    return;
+  }
+  openEd(movies.find(m=>m.id===c.dataset.id),false);
+  if(VIEW_FILE!==null){$('#eDel').hidden=true;$('#eH').textContent='Ficha de la película'}
+};
 $('#man').onclick=()=>openEd({id:uid(),added:Date.now(),title:'',original:'',year:'',countries:[],ok:true},true);
 $('#eC').onclick=e=>{if(e.target.dataset.x!==undefined)tmp.splice(+e.target.dataset.x,1);else{const c=e.target.closest('.chip');if(c&&c.dataset.i){const[p]=tmp.splice(+c.dataset.i,1);tmp.unshift(p)}}chips()};
 $('#eS').onchange=e=>{if(e.target.value&&!tmp.includes(e.target.value))tmp.push(e.target.value);e.target.value='';chips()};
 $('#eNo').onclick=()=>$('#dlg').close();
-$('#eOk').onclick=()=>{const nt=$('#eT').value.trim()||cur.title;if(nt!==cur.title)cur.edT=true;if(JSON.stringify(tmp)!==JSON.stringify(cur.countries||[]))cur.edC=true;if(isNew&&!nt){$('#eT').focus();return}cur.title=nt;cur.year=$('#eY').value.trim();cur.original=$('#eO').value.trim();cur.director=$('#eD').value.trim();cur.seen=$('#eF').value.trim();cur.note=$('#eK').value.trim();cur.countries=tmp;cur.ok=!!tmp.length;if(editStage){cur.edT=cur.edC=true;cur.why=(cur.why||'')+' Revisión manual de la ficha.';renderStage()}else{if(isNew){cur.edT=cur.edC=true;movies.push(cur);sessionAddedIDs.add(cur.id)}put(cur);render()}$('#dlg').close()};
+$('#eOk').onclick=()=>{const nt=$('#eT').value.trim()||cur.title;if(nt!==cur.title)cur.edT=true;if(JSON.stringify(tmp)!==JSON.stringify(cur.countries||[]))cur.edC=true;if(isNew&&!nt){$('#eT').focus();return}cur.title=nt;cur.year=$('#eY').value.trim();cur.original=$('#eO').value.trim();cur.director=$('#eD').value.trim();cur.seen=$('#eF').value.trim();cur.note=$('#eK').value.trim();cur.countries=tmp;cur.ok=!!tmp.length;if(editStage){cur.edT=cur.edC=true;cur.why=(cur.why||'')+' Revisión manual de la ficha.';renderStage()}else{if(isNew){cur.edT=cur.edC=true;cur.order=nextMovieOrder();movies.push(cur);sessionAddedIDs.add(cur.id)}put(cur);render()}$('#dlg').close()};
 $('#eDel').onclick=()=>{if(editStage){stageItems=stageItems.filter(m=>m!==cur);renderStage();$('#dlg').close();return}if($('#eDel').textContent==='Borrar'){$('#eDel').textContent='¿Seguro?';return}del(cur.id);$('#dlg').close()};
 const MK={HK:[22.32,114.17],MO:[22.2,113.55],SG:[1.35,103.82],XK:[42.6,20.9],MT:[35.9,14.4],MC:[43.74,7.42],LI:[47.14,9.55],AD:[42.5,1.52],BH:[26.07,50.55],MV:[3.2,73.2],MU:[-20.3,57.55],CV:[16,-24]};
 const UKN=['ENG','SCT','WLS','NIR'];const EXT=['SU','DD','DW','YU','FRY','CS','SCG'];let view='now';
@@ -719,6 +851,7 @@ $('#stageAdd').onclick=()=>{
 async function initView(){
   document.querySelectorAll('main > .card:not(#viewBanner)').forEach(el=>{if(el.querySelector('#apiPanel,#lookupQ'))el.hidden=true});
   $('#viewBanner').hidden=false;$('#viewExit').href=location.pathname;
+  $('#orderToggle').hidden=true; // Las listas compartidas son de solo lectura.
   $('#viewDl').onclick=()=>$('#dl').click();
   // Ficha en modo solo lectura.
   document.querySelectorAll('#dlg input,#dlg textarea').forEach(el=>el.readOnly=true);
