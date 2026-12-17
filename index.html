@@ -142,7 +142,12 @@ dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}.x{
   <div class="row btm"><button id="man">Añadir manualmente</button><button id="dl">Descargar catálogo CSV</button><button id="sessionDl" disabled>Descargar sesión CSV (0)</button><button id="backup">Guardar respaldo JSON</button></div>
   <p class="mut" style="margin:8px 0 0">Los cambios se guardan automáticamente en este navegador. El <strong>respaldo JSON</strong> permite recuperar todo el catálogo, incluidas las correcciones; el <strong>CSV de sesión</strong> contiene solo las películas incorporadas desde que abriste esta página.</p>
   <p class="mut status" id="msg" role="status" aria-live="polite"></p>
-  <details class="tmdb-sections" id="importPanel"><summary>Importar películas anteriores (JSON o CSV)</summary>
+  <details class="tmdb-sections" id="ghPanel"><summary>Publicar mi lista automáticamente <span id="ghMark" class="mut"></span></summary>
+    <p class="mut">Solo para quien administra el repositorio. El token queda guardado únicamente en este navegador.</p>
+    <div class="row"><input id="ghToken" type="password" placeholder="Token de GitHub" autocomplete="off" style="flex:1;min-width:180px"><button class="p" id="ghConnect" type="button">Conectar</button><button id="ghOff" type="button">Desconectar</button></div>
+    <div class="row"><button id="ghPull" type="button">Traer la lista del repositorio</button><button id="ghForce" type="button">Reemplazar la del repositorio con la mía</button></div>
+    <p class="mut statusline" id="ghStatus" role="status"></p></details>
+    <details class="tmdb-sections" id="importPanel"><summary>Importar películas anteriores (JSON o CSV)</summary>
     <p class="mut">Compatible con tus respaldos anteriores; no elimina películas guardadas.</p>
     <div class="row"><button id="fileBtn">Importar archivo JSON o CSV</button><input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden></div>
     <div class="row"><label for="repoFile" class="stitle" style="margin:0">CSV del repositorio</label><select id="repoFile" style="width:auto;max-width:100%"></select><button id="repoLoad" type="button" class="p" disabled>Importar</button><button id="repoRefresh" type="button">Actualizar lista</button><button id="repoShare" type="button">Copiar enlace para compartir</button></div>
@@ -159,7 +164,7 @@ dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}.x{
 <div><div class="row" style="margin:0 0 12px"><input id="q" placeholder="Buscar en tu lista…" style="flex:1;min-width:160px"><button id="clr" hidden></button><button id="rv" hidden>Mostrar pendientes</button><button id="orderToggle" type="button" aria-pressed="false">Reordenar películas</button></div>
 <div class="card order-help" id="orderHelp" hidden><strong>Ordenar películas</strong><p>Arrastrá una ficha (en computadora), usá las flechas ↑ ↓ o elegí «Mover…» para indicar su posición exacta. La primera película de la lista es la posición 1.</p><p>Los cambios se guardan automáticamente y se conservan en el CSV y el respaldo JSON.</p></div>
 <div class="grid" id="grid"></div></div></div></div>
-<div id="vMap" hidden><div class="card"><div class="seg" id="vw" style="margin-right:10px"><button class="on" data-v="now">Mapa actual</button><button data-v="ext">Países extintos</button></div><div class="seg"><button id="mMain2" class="on">Solo país principal</button><button id="mAll2">Con coproducciones</button></div><div id="map" style="height:min(62vh,520px)"></div><p class="mut" id="mapNote" style="margin-bottom:0"></p></div></div>
+<div id="vMap" hidden><div class="card"><div class="seg" id="vw" style="margin-right:10px"><button class="on" data-v="now">Mapa actual</button><button data-v="ext">Países extintos</button></div><div class="seg"><button id="mMain2" class="on">Solo país principal</button><button id="mAll2">Con coproducciones</button></div><div id="map" style="height:clamp(250px,70vw,520px)"></div><p class="mut" id="mapNote" style="margin-bottom:0"></p></div></div>
 
 <dialog id="dlg"><h2 id="eH" style="margin:0 0 6px">Editar película</h2>
 <label>Título</label><input id="eT"><label>Título original (escritura nativa, opcional)</label><input id="eO"><label>Año</label><input id="eY" inputmode="numeric"><label>Director/a (opcional)</label><input id="eD"><label>Fecha en que la viste (opcional)</label><input id="eF" placeholder="ej. 2024-03-15 o marzo 2024"><label>Comentario (opcional)</label><textarea id="eK" style="min-height:64px"></textarea>
@@ -177,7 +182,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const X={SU:'Unión Soviética',DD:'Alemania Oriental',YU:'Yugoslavia',FRY:'República Federal de Yugoslavia',CS:'Checoslovaquia',DW:'Alemania Occidental',SCG:'Serbia y Montenegro',ENG:'Inglaterra',SCT:'Escocia',WLS:'Gales',NIR:'Irlanda del Norte'};
 const SUB={ENG:'gbeng',SCT:'gbsct',WLS:'gbwls',NIR:'gbnir'};
 let dn;try{dn=new Intl.DisplayNames(['es'],{type:'region'})}catch(e){}
-const N={HK:'Hong Kong',MO:'Macao',TW:'Taiwán',PS:'Palestina',XK:'Kosovo',PR:'Puerto Rico',GL:'Groenlandia'};
+const N={HK:'Hong Kong',MO:'Macao',TW:'Taiwán',PS:'Palestina',XK:'Kosovo',PR:'Puerto Rico',GL:'Groenlandia',MK:'Macedonia del Norte'};
 const cname=c=>c==='??'?'Sin país':X[c]||N[c]||(()=>{try{return dn.of(c)}catch(e){return c}})();
 const flag=c=>SUB[c]?String.fromCodePoint(0x1F3F4,...[...SUB[c]].map(h=>0xE0000+h.charCodeAt()),0xE007F):/^[A-Z]{2}$/.test(c)&&!X[c]?String.fromCodePoint(...[...c].map(h=>127397+h.charCodeAt())):'🏳️';
 // Lista cerrada de códigos ISO actuales; Intl.DisplayNames también conoce códigos retirados,
@@ -215,7 +220,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const VIEW_FILE=new URLSearchParams(location.search).get('ver');
 function localSave(){
   if(VIEW_FILE!==null)return true; // nunca pisar la lista guardada del visitante
-  try {localStorage.setItem('pelis',JSON.stringify(movies));return true}
+  try {localStorage.setItem('pelis',JSON.stringify(movies));schedulePublish();return true}
   catch(e){$('#msg').textContent='No se pudo guardar en este navegador. Exportá un respaldo JSON para no perder los cambios.';return false}
 }
 function put(m){localSave()}
@@ -438,6 +443,9 @@ Object.entries(OLD_COUNTRIES).forEach(([oldCode,newCode])=>codesByName.set(normT
 codesByName.set(normText('Antillas Neerlandesas'),'??');
 codesByName.set(normText('Netherlands Antilles'),'??');
 [['reino unido','ENG'],['gran bretana','ENG'],['estados unidos de america','US'],['eeuu','US'],['rusia','RU'],['urss','SU'],['union sovietica','SU'],['alemania del este','DD'],['alemania del oeste','DW'],['r f yugoslavia','FRY']].forEach(([n,c])=>codesByName.set(n,c));
+// Cada navegador puede llamar distinto a un país: aceptar las variantes.
+[['macedonia','MK'],['republica checa','CZ'],['rumania','RO'],['turkiye','TR'],['birmania','MM'],['myanmar','MM'],['suazilandia','SZ'],['esuatini','SZ'],['catar','QA'],['qatar','QA'],['holanda','NL'],['hong kong','HK']].forEach(([n,c])=>codesByName.set(n,c));
+try{const en=new Intl.DisplayNames(['en'],{type:'region'});CURRENT_CODES.forEach(c=>{const k=normText(en.of(c));if(!codesByName.has(k))codesByName.set(k,c)})}catch(e){}
 function csvParse(s){
   s=s.replace(/^\uFEFF/,'');
   const first=s.split(/\r?\n/,1)[0],separator=first.includes('\t')?'\t':first.includes(';')&&!first.includes(',')?';':',';
@@ -554,13 +562,14 @@ function downloadFile(filename,content,mime){
   setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 $('#backup').onclick=()=>downloadFile('mi-cine-respaldo.json',JSON.stringify({version:1,exported:new Date().toISOString(),movies},null,2),'application/json;charset=utf-8');
-function exportCSV(items,filename){
+function buildCSV(items){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
    // Conservar el identificador TMDB evita falsos duplicados al importar en otro navegador.
    const sorted=items.slice().sort((a,b)=>(Number(b.order)||0)-(Number(a.order)||0));
    const rows=[['Título','Título original','Año','País principal','Todos los países','Director','Fecha vista','Comentario','Justificación','Estado','ID TMDB','Fuente','Posición']].concat(sorted.map((m,i)=>[m.title,m.original,m.year,m.countries[0]?cname(m.countries[0]):'',(m.countries||[]).map(cname).join(' / '),m.director,m.seen,m.note,m.why,m.ok===false?'Pendiente':'Revisada',m.tmdbId||'',m.source||'',i+1]));
-  downloadFile(filename,'\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv;charset=utf-8');
+  return '\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n');
 }
+function exportCSV(items,filename){downloadFile(filename,buildCSV(items),'text/csv;charset=utf-8')}
 $('#dl').onclick=()=>exportCSV(movies,'mi-cine-catalogo.csv');
 $('#sessionDl').onclick=()=>{
   const added=movies.filter(m=>sessionAddedIDs.has(m.id));
@@ -647,7 +656,8 @@ function drawMap(){
   }
   vm=make([]);const mk=[],miss=[];
   Object.entries(c).forEach(([code,n])=>{if(!vm.regions[code]){if(MK[code])mk.push({name:cname(code)+': '+n,coords:MK[code],style:{initial:{fill:col(n),r:6+Math.min(6,n)}}});else if(!EXT.includes(code))miss.push([code,n])}});
-  if(mk.length){vm.destroy();$('#map').innerHTML='';vm=make(mk)}
+  // Agregar sobre el mapa ya creado: destruirlo y rehacerlo falla en jsvectormap 1.6.0.
+  if(mk.length)vm.addMarkers(mk);
   paint();
   $('#mapNote').textContent=(miss.length?'No se pueden ubicar en este mapa: '+miss.map(([p,n])=>cname(p)+' ('+n+')').join(', ')+'. ':'')+'Cuanto más intenso el color, más películas. El Reino Unido se dibuja junto, con el detalle de cada nación al pasar el cursor. Las Islas Malvinas se muestran como parte de Argentina.'+(EXT.some(k=>c[k])?' Las de países extintos están en la vista «Países extintos».':'');
 }
@@ -867,8 +877,64 @@ async function initView(){
     $('#viewDl').disabled=false;
   }catch(e){$('#viewText').textContent=e.message}
 }
+// Publicación automática de peliculas.csv mediante la API de GitHub.
+const GH_FILE='peliculas.csv';
+let ghTimer=null,ghBusy=false,ghAgain=false,ghPaused=false;
+const ghGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+const ghSet=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
+function ghSay(t,warn){$('#ghStatus').textContent=t;$('#ghMark').textContent=ghGet('pelis-gh-token')?(warn?'· Revisar':'· Conectado'):'';if(warn){$('#ghPanel').open=true;$('#msg').textContent=t}}
+function ghURL(){const i=repoInfo();if(!i)throw Error('Abrí la página desde su dirección de GitHub Pages.');return `https://api.github.com/repos/${i.owner}/${i.repo}/contents/${[...i.dir.split('/').filter(Boolean),GH_FILE].map(encodeURIComponent).join('/')}`}
+async function ghCall(opts={},accept='application/vnd.github+json'){
+  const token=ghGet('pelis-gh-token');if(!token)throw Error('Primero conectá tu token.');
+  const res=await fetch(ghURL(),{...opts,cache:'no-store',headers:{Accept:accept,Authorization:'Bearer '+token}});
+  if(res.status===401)throw Error('GitHub rechazó el token: revisá que esté bien copiado y no haya vencido.');
+  if(res.status===403)throw Error('El token no tiene permiso de escritura (Contents: Read and write) o se superó el límite de GitHub.');
+  return res;
+}
+async function ghRemoteSha(){const r=await ghCall();if(r.status===404)return '';if(!r.ok)throw Error('GitHub respondió con error '+r.status+'.');return (await r.json()).sha}
+async function blobSha(bytes){const head=new TextEncoder().encode('blob '+bytes.length+'\0'),all=new Uint8Array(head.length+bytes.length);all.set(head);all.set(bytes,head.length);return [...new Uint8Array(await crypto.subtle.digest('SHA-1',all))].map(b=>b.toString(16).padStart(2,'0')).join('')}
+function schedulePublish(){
+  if(VIEW_FILE!==null||ghPaused||!ghGet('pelis-gh-token'))return;
+  clearTimeout(ghTimer);ghSay('Cambios pendientes de publicar…');ghTimer=setTimeout(()=>publish(),8000);
+}
+async function publish(force){
+  clearTimeout(ghTimer);ghTimer=null;
+  if(ghBusy){ghAgain=true;return}
+  ghBusy=true;
+  try{
+    if(!movies.length){ghSay('Tu lista está vacía en este navegador: no se publica nada. Usá «Traer la lista del repositorio».',true);return}
+    const bytes=new TextEncoder().encode(buildCSV(movies)),local=await blobSha(bytes),remote=await ghRemoteSha();
+    if(remote!==local){
+      // No pisar cambios hechos desde otro dispositivo (o una lista que todavía no se trajo).
+      if(!force&&remote&&remote!==ghGet('pelis-gh-sha')){ghSay('El CSV del repositorio es distinto al que publicó este navegador. No se sobrescribió: elegí «Traer» o «Reemplazar».',true);return}
+      let bin='';for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,i+32768));
+      const r=await ghCall({method:'PUT',body:JSON.stringify({message:'Actualizar películas ('+movies.length+')',content:btoa(bin),...(remote?{sha:remote}:{})})});
+      if(!r.ok)throw Error('No se pudo publicar (error '+r.status+').');
+    }
+    ghSet('pelis-gh-sha',local);
+    ghSay('Publicado: '+movies.length+' películas. El enlace compartido se actualiza en unos minutos.');
+  }catch(e){ghSay(e.message,true)}
+  finally{ghBusy=false;if(ghAgain){ghAgain=false;schedulePublish()}}
+}
+window.addEventListener('beforeunload',e=>{if(ghTimer||ghBusy){e.preventDefault();e.returnValue=''}});
+$('#ghConnect').onclick=()=>{const t=$('#ghToken').value.trim();if(!t){ghSay('Pegá primero el token.');return}ghSet('pelis-gh-token',t);$('#ghToken').value='';ghSay('Comprobando…');publish()};
+$('#ghOff').onclick=()=>{clearTimeout(ghTimer);ghTimer=null;ghSet('pelis-gh-token','');ghSet('pelis-gh-sha','');ghSay('Desconectado.')};
+$('#ghForce').onclick=()=>{if(confirm('¿Reemplazar el CSV del repositorio por las '+movies.length+' películas de este navegador?'))publish(true)};
+$('#ghPull').onclick=async()=>{
+  if(movies.length&&!confirm('Se reemplazarán las '+movies.length+' películas de este navegador por las del repositorio. ¿Continuar?'))return;
+  clearTimeout(ghTimer);ghTimer=null;ghSay('Trayendo la lista…');
+  const before=movies;
+  try{
+    const sha=await ghRemoteSha();if(!sha)throw Error('Todavía no hay un peliculas.csv en el repositorio.');
+    const r=await ghCall({},'application/vnd.github.raw+json');if(!r.ok)throw Error('No se pudo descargar (error '+r.status+').');
+    const items=csvParse(await r.text());
+    ghPaused=true;movies=[];sessionAddedIDs.clear();importRecords(items);sessionAddedIDs.clear();render();
+    ghSet('pelis-gh-sha',sha);ghSay('Lista traída: '+movies.length+' películas.');
+  }catch(e){movies=before;render();ghSay(e.message,true)}
+  finally{ghPaused=false}
+};
 apiInit();
 
-if(VIEW_FILE!==null)initView();else init();
+if(VIEW_FILE!==null)initView();else{init();if(ghGet('pelis-gh-token')){ghSay('Comprobando…');publish()}}
 updateStickyBar();
 </script></body></html>
