@@ -28,6 +28,9 @@ button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
 .m{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
 .m:hover{border-color:var(--ac)}.m .band{height:54px;display:flex;align-items:flex-end;padding:0 12px;font:700 22px Fraunces,serif;color:rgba(255,255,255,.92)}
+.m .band.has-poster{text-shadow:0 1px 4px rgba(0,0,0,.75);color:#fff}
+.band-prev{width:100%;aspect-ratio:4/1;border-radius:10px;cursor:grab;touch-action:none;user-select:none;background-color:var(--line);display:flex;align-items:flex-end;padding:0 12px;font:700 22px Fraunces,serif;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.75);overflow:hidden}
+.band-prev:active{cursor:grabbing}
 .m .bd{padding:10px 12px 12px}.m h3{margin:0 0 2px;font-size:15px;line-height:1.25}.chip{display:inline-block;background:var(--ac2);border-radius:999px;padding:1px 9px;margin:6px 4px 0 0;font-size:12.5px}
 .chip.main{outline:1.5px solid var(--ac)}.warn{color:var(--ac);font-size:12.5px}
 dialog{border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--fg);width:min(440px,92vw);padding:20px}dialog::backdrop{background:#0008}dialog{max-height:90vh;overflow:auto}
@@ -142,7 +145,11 @@ dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}.x{
   <div class="row btm"><button id="man">Añadir manualmente</button><button id="dl">Descargar catálogo CSV</button><button id="sessionDl" disabled>Descargar sesión CSV (0)</button><button id="backup">Guardar respaldo JSON</button></div>
   <p class="mut" style="margin:8px 0 0">Los cambios se guardan automáticamente en este navegador. El <strong>respaldo JSON</strong> permite recuperar todo el catálogo, incluidas las correcciones; el <strong>CSV de sesión</strong> contiene solo las películas incorporadas desde que abriste esta página.</p>
   <p class="mut status" id="msg" role="status" aria-live="polite"></p>
-  <details class="tmdb-sections" id="ghPanel"><summary>Publicar mi lista automáticamente <span id="ghMark" class="mut"></span></summary>
+  <details class="tmdb-sections" id="posterPanel"><summary>Pósters de las fichas</summary>
+    <p class="mut">Busca en TMDB el póster de las películas que todavía no tienen uno y muestra su parte central. Después podés mover cada uno desde su ficha. Requiere tener la clave de TMDB conectada.</p>
+    <div class="row"><button class="p" id="posterGo" type="button">Buscar pósters que faltan</button><button id="posterStopBtn" type="button">Detener</button></div>
+    <p class="mut statusline" id="posterStatus" role="status"></p></details>
+    <details class="tmdb-sections" id="ghPanel"><summary>Publicar mi lista automáticamente <span id="ghMark" class="mut"></span></summary>
     <p class="mut">Solo para quien administra el repositorio. El token queda guardado únicamente en este navegador.</p>
     <div class="row"><input id="ghToken" type="password" placeholder="Token de GitHub" autocomplete="off" style="flex:1;min-width:180px"><button class="p" id="ghConnect" type="button">Conectar</button><button id="ghOff" type="button">Desconectar</button></div>
     <div class="row"><button id="ghPull" type="button">Traer la lista del repositorio</button><button id="ghForce" type="button">Reemplazar la del repositorio con la mía</button></div>
@@ -168,6 +175,11 @@ dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}.x{
 
 <dialog id="dlg"><h2 id="eH" style="margin:0 0 6px">Editar película</h2>
 <label>Título</label><input id="eT"><label>Título original (escritura nativa, opcional)</label><input id="eO"><label>Año</label><input id="eY" inputmode="numeric"><label>Director/a (opcional)</label><input id="eD"><label>Fecha en que la viste (opcional)</label><input id="eF" placeholder="ej. 2024-03-15 o marzo 2024"><label>Comentario (opcional)</label><textarea id="eK" style="min-height:64px"></textarea>
+<div id="posterEditor"><label>Imagen de la ficha</label>
+<div class="seg" id="eBgSeg" style="margin:0 0 8px"><button type="button" data-bg="poster">Póster</button><button type="button" data-bg="color">Color</button></div>
+<div id="ePrev" class="band-prev"></div>
+<div id="ePosterTools"><p class="mut" style="margin:6px 0">Arrastrá la imagen para elegir qué parte se ve.</p><label for="ePz">Zoom</label><input id="ePz" type="range" min="1" max="3" step="0.05" style="width:100%"></div>
+<div class="row" style="margin-top:8px"><button type="button" id="ePFind">Buscar póster en TMDB</button><span class="mut" id="ePStatus"></span></div></div>
 <label>Países (toca uno para hacerlo principal)</label><div id="eC"></div>
 <label>Justificación de la clasificación</label><div id="whyEdit" class="mut"></div>
 <select id="eS" style="margin-top:10px"><option value="">+ Añadir país…</option></select>
@@ -257,6 +269,13 @@ const list=m=>m.countries&&m.countries.length?(mode==='all'?m.countries:[m.count
 // La propiedad «order» determina el orden del catálogo; «added» solo es histórica.
 const nextMovieOrder=()=>Math.max(0,...movies.map(m=>Number(m.order)||0))+1;
 const displayedMovies=()=>movies.slice().sort((a,b)=>(Number(b.order)||0)-(Number(a.order)||0));
+const POSTER_OK=p=>typeof p==='string'&&/^\/[A-Za-z0-9_.\-]+$/.test(p);
+const clampN=(v,a,b,d)=>{if(v===''||v===null||v===undefined)return d;v=Number(v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
+const usesPoster=m=>POSTER_OK(m.poster)&&m.bg!=='color';
+const bandGradient=id=>{let h=0;for(const ch of String(id||''))h=(h*31+ch.charCodeAt())%360;return `background:linear-gradient(135deg,hsl(${h} 45% 38%),hsl(${(h+40)%360} 50% 28%))`};
+// El ancho del póster ocupa toda la ficha; «zoom» lo agranda y X/Y eligen la parte visible (como una foto de perfil).
+const posterBg=(m,size)=>`background-image:linear-gradient(to top,rgba(0,0,0,.5),rgba(0,0,0,0) 65%),url(https://image.tmdb.org/t/p/${size||'w342'}${m.poster});background-size:100% 100%,${clampN(m.pz,1,3,1)*100}% auto;background-position:0 0,${clampN(m.px,0,100,50)}% ${clampN(m.py,0,100,50)}%;background-repeat:no-repeat`;
+const bandStyle=m=>usesPoster(m)?posterBg(m):bandGradient(m.id);
 function render(){
   movies.sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0)||(a.added||0)-(b.added||0));
   const c={};movies.forEach(m=>list(m).forEach(p=>c[p]=(c[p]||0)+1));
@@ -270,11 +289,11 @@ function render(){
   $('#bars').innerHTML=cs.length?cs.map(([p,n])=>`<div class="bar ${sel===p?'on':''}" data-p="${p}"><span class="fl">${p==='??'?'❔':flag(p)}</span><div>${esc(cname(p))}<div class="t"><i style="width:${n/mx*100}%"></i></div></div><b>${n}</b></div>`).join(''):'<p class="mut">Cuando añadas películas, verás aquí el conteo.</p>';
   if(onlyPending&&!movies.some(m=>m.ok===false))onlyPending=false;$('#rv').hidden=!movies.some(m=>m.ok===false);$('#rv').textContent=onlyPending?'Ver todas':'Mostrar pendientes';$('#clr').hidden=!sel;if(sel)$('#clr').textContent='✕ '+cname(sel);
   const q=$('#q').value.toLowerCase();
-  const v=movies.filter(m=>(!onlyPending||m.ok===false)&&(!sel||list(m).includes(sel))&&(!q||((m.title||'')+' '+(m.original||'')+' '+(m.director||'')).toLowerCase().includes(q))).reverse();
+  const v=movies.filter(m=>(!onlyPending||m.ok===false)&&(!sel||list(m).includes(sel))&&(!q||((m.title||'')+' '+(m.original||'')+' '+(m.director||'')+' '+(m.year||'')).toLowerCase().includes(q))).reverse();
   $('#grid').classList.toggle('reordering',reorderMode);
   $('#grid').innerHTML=v.map((m,i)=>{let h=0;for(const ch of m.id)h=(h*31+ch.charCodeAt())%360;
     const orderTools=reorderMode?`<div class="order-actions"><span class="order-num">N.º ${i+1}</span><span class="order-grab" title="Arrastrá para cambiar de lugar">⠿</span><button type="button" data-order-action="up" title="Subir una posición" ${i===0?'disabled':''}>↑</button><button type="button" data-order-action="down" title="Bajar una posición" ${i===v.length-1?'disabled':''}>↓</button><button type="button" data-order-action="exact">Mover…</button></div>`:'';
-    return `<div class="m" data-id="${m.id}" ${reorderMode?'draggable="true"':''}>${orderTools}<div class="band" style="background:linear-gradient(135deg,hsl(${h} 45% 38%),hsl(${(h+40)%360} 50% 28%))">${esc(m.year||'—')}</div><div class="bd"><h3>${esc(m.title)}</h3>${m.original&&m.original!==m.title?`<div class="mut">${esc(m.original)}</div>`:''}${m.director?`<div class="mut">Dir. ${esc(m.director)}</div>`:''}${m.seen?`<div class="mut">Vista: ${esc(m.seen)}</div>`:''}${m.ok===false?'<div class="warn">Revisa si es la correcta</div>':''}<div>${(m.countries||[]).map((p,i)=>`<span class="chip ${i?'':'main'}">${flag(p)} ${esc(cname(p))}</span>`).join('')||'<span class="chip">Sin país</span>'}</div></div></div>`}).join('')||(movies.length?'<p class="mut">Nada coincide.</p>':'');if(typeof drawMap==='function')drawMap();
+    return `<div class="m" data-id="${m.id}" ${reorderMode?'draggable="true"':''}>${orderTools}<div class="band${usesPoster(m)?' has-poster':''}" style="${bandStyle(m)}">${esc(m.year||'—')}</div><div class="bd"><h3>${esc(m.title)}</h3>${m.original&&m.original!==m.title?`<div class="mut">${esc(m.original)}</div>`:''}${m.director?`<div class="mut">Dir. ${esc(m.director)}</div>`:''}${m.seen?`<div class="mut">Vista: ${esc(m.seen)}</div>`:''}${m.ok===false?'<div class="warn">Revisa si es la correcta</div>':''}<div>${(m.countries||[]).map((p,i)=>`<span class="chip ${i?'':'main'}">${flag(p)} ${esc(cname(p))}</span>`).join('')||'<span class="chip">Sin país</span>'}</div></div></div>`}).join('')||(movies.length?'<p class="mut">Nada coincide.</p>':'');if(typeof drawMap==='function')drawMap();
 }
 $('#mMain').onclick=()=>{mode='main';$('#mMain').className='on';$('#mAll').className='';render()};
 $('#mAll').onclick=()=>{mode='all';$('#mAll').className='on';$('#mMain').className='';render()};
@@ -399,7 +418,8 @@ function normalizeMovie(item,idx){
     director:String(item.director||'').trim(),seen:String(item.seen||'').trim(),
     note:String(item.note||item.comment||'').trim(),
      why:[String(item.why||'').trim(),review].filter(Boolean).join(' '),ok:item.ok!==false&&countries.length>0&&!countries.includes('??'),
-    edT:!!item.edT,edC:!!item.edC,tmdbId:Number(item.tmdbId)||null,source:String(item.source||'').trim()
+    edT:!!item.edT,edC:!!item.edC,tmdbId:Number(item.tmdbId)||null,source:String(item.source||'').trim(),
+    poster:POSTER_OK(item.poster)?item.poster:'',pz:clampN(item.pz,1,3,1),px:clampN(item.px,0,100,50),py:clampN(item.py,0,100,50),bg:item.bg==='color'?'color':'poster'
   };
 }
 function importRecords(items){
@@ -482,7 +502,8 @@ function csvParse(s){
        position:get(r,'Posición','Posicion','Orden','Position'),
        director:get(r,'Director','director'),seen:get(r,'Fecha vista','Fecha en que la viste','seen'),note:get(r,'Comentario','note'),
        why:[get(r,'Justificación','Justificacion','why'),unresolved?'País no identificado en la importación: '+unknownInRow.join(', ')+'; revisar manualmente.':''].filter(Boolean).join(' '),
-       ok:!unresolved&&normText(get(r,'Estado','ok'))!=='pendiente'};
+       ok:!unresolved&&normText(get(r,'Estado','ok'))!=='pendiente',
+       poster:get(r,'Póster','Poster'),pz:get(r,'Póster zoom'),px:get(r,'Póster X'),py:get(r,'Póster Y'),bg:normText(get(r,'Fondo'))==='color'?'color':'poster'};
   });
    // No cancelar toda una importación por un país desconocido: conservar la película,
    // asignar «Sin país» provisionalmente y marcarla como pendiente de revisión.
@@ -566,7 +587,7 @@ function buildCSV(items){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
    // Conservar el identificador TMDB evita falsos duplicados al importar en otro navegador.
    const sorted=items.slice().sort((a,b)=>(Number(b.order)||0)-(Number(a.order)||0));
-   const rows=[['Título','Título original','Año','País principal','Todos los países','Director','Fecha vista','Comentario','Justificación','Estado','ID TMDB','Fuente','Posición']].concat(sorted.map((m,i)=>[m.title,m.original,m.year,m.countries[0]?cname(m.countries[0]):'',(m.countries||[]).map(cname).join(' / '),m.director,m.seen,m.note,m.why,m.ok===false?'Pendiente':'Revisada',m.tmdbId||'',m.source||'',i+1]));
+   const rows=[['Título','Título original','Año','País principal','Todos los países','Director','Fecha vista','Comentario','Justificación','Estado','ID TMDB','Fuente','Posición','Póster','Póster zoom','Póster X','Póster Y','Fondo']].concat(sorted.map((m,i)=>[m.title,m.original,m.year,m.countries[0]?cname(m.countries[0]):'',(m.countries||[]).map(cname).join(' / '),m.director,m.seen,m.note,m.why,m.ok===false?'Pendiente':'Revisada',m.tmdbId||'',m.source||'',i+1,POSTER_OK(m.poster)?m.poster:'',POSTER_OK(m.poster)?clampN(m.pz,1,3,1):'',POSTER_OK(m.poster)?Math.round(clampN(m.px,0,100,50)*10)/10:'',POSTER_OK(m.poster)?Math.round(clampN(m.py,0,100,50)*10)/10:'',POSTER_OK(m.poster)?(m.bg==='color'?'color':'póster'):'']));
   return '\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n');
 }
 function exportCSV(items,filename){downloadFile(filename,buildCSV(items),'text/csv;charset=utf-8')}
@@ -580,7 +601,7 @@ $('#sessionDl').onclick=()=>{
 function chips(){$('#eC').innerHTML=tmp.map((p,i)=>`<span class="chip ${i?'':'main'}" data-i="${i}" style="cursor:pointer">${flag(p)} ${esc(cname(p))}<span class="x" data-x="${i}">✕</span></span>`).join('')||'<span class="mut">Sin países</span>'}
 let isNew=false,editStage=false;
 function openEd(m,nw,stage=false){cur=m;isNew=nw;editStage=stage;tmp=[...(cur.countries||[])];
-  $('#eT').value=cur.title;$('#eO').value=cur.original||'';$('#eY').value=cur.year||'';$('#eD').value=cur.director||'';$('#eF').value=cur.seen||'';$('#eK').value=cur.note||'';$('#whyEdit').textContent=cur.why||'No hay justificación registrada.';$('#eDel').hidden=nw&&!stage;$('#eDel').textContent=stage?'Quitar selección':'Borrar';$('#eH').textContent=stage?'Revisar ficha de TMDB':nw?'Añadir película manualmente':'Editar película';chips();$('#dlg').showModal()}
+  $('#eT').value=cur.title;$('#eO').value=cur.original||'';$('#eY').value=cur.year||'';$('#eD').value=cur.director||'';$('#eF').value=cur.seen||'';$('#eK').value=cur.note||'';$('#whyEdit').textContent=cur.why||'No hay justificación registrada.';$('#eDel').hidden=nw&&!stage;$('#eDel').textContent=stage?'Quitar selección':'Borrar';$('#eH').textContent=stage?'Revisar ficha de TMDB':nw?'Añadir película manualmente':'Editar película';chips();edInit();$('#dlg').showModal()}
 $('#grid').onclick=e=>{
   const c=e.target.closest('.m');if(!c)return;
   if(reorderMode){
@@ -606,7 +627,7 @@ $('#man').onclick=()=>openEd({id:uid(),added:Date.now(),title:'',original:'',yea
 $('#eC').onclick=e=>{if(e.target.dataset.x!==undefined)tmp.splice(+e.target.dataset.x,1);else{const c=e.target.closest('.chip');if(c&&c.dataset.i){const[p]=tmp.splice(+c.dataset.i,1);tmp.unshift(p)}}chips()};
 $('#eS').onchange=e=>{if(e.target.value&&!tmp.includes(e.target.value))tmp.push(e.target.value);e.target.value='';chips()};
 $('#eNo').onclick=()=>$('#dlg').close();
-$('#eOk').onclick=()=>{const nt=$('#eT').value.trim()||cur.title;if(nt!==cur.title)cur.edT=true;if(JSON.stringify(tmp)!==JSON.stringify(cur.countries||[]))cur.edC=true;if(isNew&&!nt){$('#eT').focus();return}cur.title=nt;cur.year=$('#eY').value.trim();cur.original=$('#eO').value.trim();cur.director=$('#eD').value.trim();cur.seen=$('#eF').value.trim();cur.note=$('#eK').value.trim();cur.countries=tmp;cur.ok=!!tmp.length;if(editStage){cur.edT=cur.edC=true;cur.why=(cur.why||'')+' Revisión manual de la ficha.';renderStage()}else{if(isNew){cur.edT=cur.edC=true;cur.order=nextMovieOrder();movies.push(cur);sessionAddedIDs.add(cur.id)}put(cur);render()}$('#dlg').close()};
+$('#eOk').onclick=()=>{const nt=$('#eT').value.trim()||cur.title;if(nt!==cur.title)cur.edT=true;if(JSON.stringify(tmp)!==JSON.stringify(cur.countries||[]))cur.edC=true;if(isNew&&!nt){$('#eT').focus();return}cur.title=nt;cur.year=$('#eY').value.trim();cur.original=$('#eO').value.trim();cur.director=$('#eD').value.trim();cur.seen=$('#eF').value.trim();cur.note=$('#eK').value.trim();cur.countries=tmp;cur.ok=!!tmp.length;Object.assign(cur,{poster:ed.poster,pz:ed.pz,px:Math.round(ed.px*10)/10,py:Math.round(ed.py*10)/10,bg:ed.bg});if(editStage){cur.edT=cur.edC=true;cur.why=(cur.why||'')+' Revisión manual de la ficha.';renderStage()}else{if(isNew){cur.edT=cur.edC=true;cur.order=nextMovieOrder();movies.push(cur);sessionAddedIDs.add(cur.id)}put(cur);render()}$('#dlg').close()};
 $('#eDel').onclick=()=>{if(editStage){stageItems=stageItems.filter(m=>m!==cur);renderStage();$('#dlg').close();return}if($('#eDel').textContent==='Borrar'){$('#eDel').textContent='¿Seguro?';return}del(cur.id);$('#dlg').close()};
 const MK={HK:[22.32,114.17],MO:[22.2,113.55],SG:[1.35,103.82],XK:[42.6,20.9],MT:[35.9,14.4],MC:[43.74,7.42],LI:[47.14,9.55],AD:[42.5,1.52],BH:[26.07,50.55],MV:[3.2,73.2],MU:[-20.3,57.55],CV:[16,-24]};
 const UKN=['ENG','SCT','WLS','NIR'];const EXT=['SU','DD','DW','YU','FRY','CS','SCG'];let view='now';
@@ -628,19 +649,17 @@ function drawMap(){
   const c={},uk={},ex={};
   movies.forEach(m=>{const l=list(m);new Set(l.map(p=>p===MALVINAS.code?MALVINAS.country:UKN.includes(p)?'GB':p)).forEach(p=>c[p]=(c[p]||0)+1);l.forEach(p=>{if(UKN.includes(p))uk[p]=(uk[p]||0)+1})});
   const mx=Math.max(1,...Object.values(c)),col=n=>mixc(hex(ln),ac,Math.min(1,.3+.7*Math.sqrt(n/mx)));
-  // Solo el mapa actual representa las Malvinas con el color argentino.
-  // En «Países extintos» no aparece ningún marcador ni color para las islas.
-  const malvinasPin={name:MALVINAS.name+' · '+(c.AR||0)+' películas',coords:MALVINAS.coords,
-    style:{initial:{fill:col(c.AR||0),r:5}}};
   const make=mk=>new jsVectorMap({selector:'#map',map:'world',zoomOnScroll:false,
     regionStyle:{initial:{fill:ln,stroke:card,strokeWidth:.5},hover:{fillOpacity:.75}},
-    markers:[...mk,...(view==='now'&&c.AR?[malvinasPin]:[])],markerStyle:{initial:{stroke:card,strokeWidth:1.5,strokeOpacity:1},hover:{fillOpacity:.8}},
+    markers:[...mk],markerStyle:{initial:{stroke:card,strokeWidth:1.5,strokeOpacity:1},hover:{fillOpacity:.8}},
     onRegionTooltipShow(e,t,code){
-      if(code===MALVINAS.code){t.text(MALVINAS.name+(c.AR?' · '+c.AR+' películas':''));return}
+      if(code===MALVINAS.code||code==='AR'){t.text(cname('AR')+(view==='now'&&c.AR?': '+c.AR:''));return}
       if(view==='ext'){const l=ex[code]||[];t.text(cname(code)+(l.length?': '+l.map(([k,n])=>cname(k)+' '+n).join(' · '):''));return}
       const n=c[code]||0;t.text(code==='GB'?(n?Object.entries(uk).map(([k,v])=>cname(k)+' '+v).join(' · '):'Reino Unido: 0'):cname(code)+(n?': '+n:''))}});
   // Si FK existe en el mapa vectorial, recibe exactamente el color de Argentina.
   const paintMalvinas=()=>{if(vm?.regions?.[MALVINAS.code])vm.regions[MALVINAS.code].element.setStyle('fill',view==='now'&&c.AR?col(c.AR):ln)};
+  // Argentina y las Malvinas son el mismo territorio: se resaltan juntas.
+  const linkMalvinas=()=>{const a=vm.regions.AR,f=vm.regions[MALVINAS.code];if(!a||!f)return;const both=on=>{a.element.hover(on);f.element.hover(on)};[a,f].forEach(r=>{const n=r.element.shape.node;n.addEventListener('mouseover',()=>both(true));n.addEventListener('mouseout',()=>both(false))})};
   const paint=()=>{Object.entries(c).forEach(([code,n])=>{if(vm.regions[code])vm.regions[code].element.setStyle('fill',col(n))});paintMalvinas()};
   if(view==='ext'){
     const R={SU:['RU','UA','BY','MD','LT','LV','EE','GE','AM','AZ','KZ','UZ','TM','TJ','KG'],YU:['SI','HR','BA','RS','ME','MK'],FRY:['RS','ME'],CS:['CZ','SK'],DD:['DE'],DW:['DE'],SCG:['RS','ME']};
@@ -649,7 +668,7 @@ function drawMap(){
     Object.keys(R).forEach(k=>{if(c[k])R[k].forEach(r=>(ex[r]=ex[r]||[]).push([k,c[k]]))});
     vm=make([]);
     Object.entries(ex).forEach(([r,l])=>{if(vm.regions[r]){const[k,n]=l.slice().sort((a,b)=>b[1]-a[1])[0];vm.regions[r].element.setStyle('fill',mixc(hex(ln),hex(HU[k]),Math.min(1,.4+.6*Math.sqrt(n/mxe))))}});
-    paintMalvinas();
+    paintMalvinas();linkMalvinas();
     const on=Object.keys(R).filter(k=>c[k]);
     $('#mapNote').innerHTML=on.length?on.map(k=>`<span style="color:${HU[k]}">■</span> ${esc(cname(k))} (${c[k]})`).join(' &nbsp; ')+'<br>Solo se pintan las regiones que ocupaban esos países. Donde dos coinciden (Serbia y Montenegro, Alemania) se pinta el que tiene más películas; al pasar el cursor ves todos.':'Aún no tienes películas de países extintos.';
     return;
@@ -658,7 +677,7 @@ function drawMap(){
   Object.entries(c).forEach(([code,n])=>{if(!vm.regions[code]){if(MK[code])mk.push({name:cname(code)+': '+n,coords:MK[code],style:{initial:{fill:col(n),r:6+Math.min(6,n)}}});else if(!EXT.includes(code))miss.push([code,n])}});
   // Agregar sobre el mapa ya creado: destruirlo y rehacerlo falla en jsvectormap 1.6.0.
   if(mk.length)vm.addMarkers(mk);
-  paint();
+  paint();linkMalvinas();
   $('#mapNote').textContent=(miss.length?'No se pueden ubicar en este mapa: '+miss.map(([p,n])=>cname(p)+' ('+n+')').join(', ')+'. ':'')+'Cuanto más intenso el color, más películas. El Reino Unido se dibuja junto, con el detalle de cada nación al pasar el cursor. Las Islas Malvinas se muestran como parte de Argentina.'+(EXT.some(k=>c[k])?' Las de países extintos están en la vista «Países extintos».':'');
 }
 
@@ -860,6 +879,7 @@ $('#stageAdd').onclick=()=>{
 };
 async function initView(){
   document.querySelectorAll('main > .card:not(#viewBanner)').forEach(el=>{if(el.querySelector('#apiPanel,#lookupQ'))el.hidden=true});
+  ['#ghPanel','#posterPanel','#importPanel','#posterEditor'].forEach(q=>{const el=$(q);if(el)el.hidden=true});
   $('#viewBanner').hidden=false;$('#viewExit').href=location.pathname;
   $('#orderToggle').hidden=true; // Las listas compartidas son de solo lectura.
   $('#viewDl').onclick=()=>$('#dl').click();
@@ -932,6 +952,81 @@ $('#ghPull').onclick=async()=>{
     ghSet('pelis-gh-sha',sha);ghSay('Lista traída: '+movies.length+' películas.');
   }catch(e){movies=before;render();ghSay(e.message,true)}
   finally{ghPaused=false}
+};
+// Editor del póster de cada ficha y búsqueda automática en TMDB.
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let ed={poster:'',pz:1,px:50,py:50,bg:'poster'},drag=null;
+function edPaint(){
+  const prev=$('#ePrev'),on=usesPoster(ed);
+  prev.setAttribute('style',on?posterBg(ed,'w500'):bandGradient(cur&&cur.id));
+  prev.textContent=$('#eY').value||(cur&&cur.year)||'—';
+  document.querySelectorAll('#eBgSeg button').forEach(b=>b.className=(b.dataset.bg==='poster')===on?'on':'');
+  $('#ePosterTools').hidden=!on;$('#ePz').value=ed.pz;
+}
+function edInit(){
+  ed={poster:POSTER_OK(cur.poster)?cur.poster:'',pz:clampN(cur.pz,1,3,1),px:clampN(cur.px,0,100,50),py:clampN(cur.py,0,100,50),bg:cur.bg==='color'?'color':'poster'};
+  if(!ed.poster)ed.bg='color';
+  $('#ePStatus').textContent='';edPaint();
+}
+document.querySelectorAll('#eBgSeg button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.bg==='poster'&&!ed.poster){$('#ePStatus').textContent='Esta ficha no tiene póster: usá «Buscar póster en TMDB».';return}
+  ed.bg=b.dataset.bg;edPaint();
+});
+$('#ePz').oninput=()=>{ed.pz=clampN($('#ePz').value,1,3,1);edPaint()};
+$('#ePrev').addEventListener('pointerdown',e=>{if(!usesPoster(ed))return;drag={x:e.clientX,y:e.clientY,px:ed.px,py:ed.py};e.currentTarget.setPointerCapture(e.pointerId)});
+$('#ePrev').addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const el=$('#ePrev'),W=el.clientWidth,H=el.clientHeight,iw=W*ed.pz,ih=iw*1.5;
+  if(ih-H>1)ed.py=clampN(drag.py+(e.clientY-drag.y)*100/(H-ih),0,100,50);
+  if(iw-W>1)ed.px=clampN(drag.px+(e.clientX-drag.x)*100/(W-iw),0,100,50);
+  edPaint();
+});
+['pointerup','pointercancel'].forEach(n=>$('#ePrev').addEventListener(n,()=>{drag=null}));
+async function findPoster(m){
+  const id=Number(m.tmdbId)||Number((String(m.why||'').match(/\(ID (\d+)\)/)||[])[1])||0;
+  if(id){
+    try{const d=await apiRequest('/movie/'+id,{language:'es-AR'});return d.poster_path||''}
+    catch(e){if(!/HTTP 404/.test(e.message))throw e}
+  }
+  for(const q of [m.original,m.title]){
+    if(!q)continue;
+    const d=await apiRequest('/search/movie',{query:q,year:m.year||undefined,language:'es-AR',include_adult:'false',page:1});
+    const hit=(d.results||[]).find(r=>r.poster_path);if(hit)return hit.poster_path;
+  }
+  return '';
+}
+$('#ePFind').onclick=async()=>{
+  const st=$('#ePStatus');st.textContent='Buscando…';
+  try{
+    const p=await findPoster({...cur,title:$('#eT').value.trim()||cur.title,original:$('#eO').value.trim(),year:$('#eY').value.trim()});
+    if(!p){st.textContent='No se encontró póster.';return}
+    ed={poster:p,pz:1,px:50,py:50,bg:'poster'};edPaint();st.textContent='';
+  }catch(e){st.textContent=e.message}
+};
+let posterStop=false;
+$('#posterStopBtn').onclick=()=>{posterStop=true};
+$('#posterGo').onclick=async()=>{
+  const st=$('#posterStatus');
+  if(!apiCredential){st.textContent='Primero conectá tu clave de TMDB en «Configuración de TMDB».';return}
+  const todo=movies.filter(m=>!POSTER_OK(m.poster)&&!m.noPoster);
+  if(!todo.length){st.textContent='Todas las fichas ya tienen póster (o TMDB no tiene uno).';return}
+  posterStop=false;$('#posterGo').disabled=true;
+  let i=0,done=0,found=0,fatal='';
+  const worker=async()=>{
+    while(!posterStop&&!fatal){
+      const m=todo[i++];if(!m)return;
+      try{
+        let p;
+        try{p=await findPoster(m)}catch(e){if(/limitando/.test(e.message)){await sleep(2500);p=await findPoster(m)}else throw e}
+        if(p){Object.assign(m,{poster:p,pz:1,px:50,py:50,bg:'poster'});found++}else m.noPoster=true;
+      }catch(e){fatal=e.message;return}
+      done++;st.textContent=`Buscando… ${done} de ${todo.length} (${found} con póster)`;
+      if(done%40===0){localSave();render()}
+    }
+  };
+  await Promise.all(Array.from({length:5},worker));
+  localSave();render();$('#posterGo').disabled=false;
+  st.textContent=`${found} pósters encontrados de ${done} fichas revisadas.`+(posterStop?' Detenido.':'')+(fatal?' Se detuvo: '+fatal:'');
 };
 apiInit();
 
