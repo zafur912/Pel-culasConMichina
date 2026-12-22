@@ -31,7 +31,7 @@ button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
 .m .band.has-poster{text-shadow:0 1px 4px rgba(0,0,0,.75);color:#fff}
 .band-prev{width:100%;aspect-ratio:4/1;border-radius:10px;cursor:grab;touch-action:none;user-select:none;background-color:var(--line);display:flex;align-items:flex-end;padding:0 12px;font:700 22px Fraunces,serif;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.75);overflow:hidden}
 .band-prev:active{cursor:grabbing}
-.m .bd{padding:10px 12px 12px}.m h3{margin:0 0 2px;font-size:15px;line-height:1.25}.chip{display:inline-block;background:var(--ac2);border-radius:999px;padding:1px 9px;margin:6px 4px 0 0;font-size:12.5px}
+.m .bd{padding:10px 12px 12px}.m h3{margin:0 0 2px;font-size:15px;line-height:1.25}.flg{width:20px;height:15px;object-fit:cover;border-radius:2px;vertical-align:-2px;box-shadow:0 0 0 1px rgba(128,128,128,.35)}.chip{display:inline-block;background:var(--ac2);border-radius:999px;padding:1px 9px;margin:6px 4px 0 0;font-size:12.5px}
 .chip.main{outline:1.5px solid var(--ac)}.warn{color:var(--ac);font-size:12.5px}
 dialog{border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--fg);width:min(440px,92vw);padding:20px}dialog::backdrop{background:#0008}dialog{max-height:90vh;overflow:auto}
 .jvm-container{position:relative;overflow:hidden;height:100%;width:100%;touch-action:none}.jvm-container svg{touch-action:none}
@@ -197,6 +197,10 @@ let dn;try{dn=new Intl.DisplayNames(['es'],{type:'region'})}catch(e){}
 const N={HK:'Hong Kong',MO:'Macao',TW:'Taiwán',PS:'Palestina',XK:'Kosovo',PR:'Puerto Rico',GL:'Groenlandia',MK:'Macedonia del Norte'};
 const cname=c=>c==='??'?'Sin país':X[c]||N[c]||(()=>{try{return dn.of(c)}catch(e){return c}})();
 const flag=c=>SUB[c]?String.fromCodePoint(0x1F3F4,...[...SUB[c]].map(h=>0xE0000+h.charCodeAt()),0xE007F):/^[A-Z]{2}$/.test(c)&&!X[c]?String.fromCodePoint(...[...c].map(h=>127397+h.charCodeAt())):'🏳️';
+// Windows no dibuja los emojis de bandera (muestra las letras «US», «AR»…), así que en pantalla se usan imágenes.
+const FLAG_IMG={ENG:'gb-eng',SCT:'gb-sct',WLS:'gb-wls',NIR:'gb-nir'};
+const flagHTML=c=>{const code=FLAG_IMG[c]||(/^[A-Z]{2}$/.test(c)&&!X[c]?c.toLowerCase():'');
+  return code?`<img class="flg" src="https://flagcdn.com/w40/${code}.png" srcset="https://flagcdn.com/w80/${code}.png 2x" width="20" height="15" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${/^[A-Z]{2,3}$/.test(c)?c:''}'))">`:flag(c)};
 // Lista cerrada de códigos ISO actuales; Intl.DisplayNames también conoce códigos retirados,
 // por lo que NO sirve para averiguar cuáles siguen vigentes.
 const CURRENT_CODES='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
@@ -286,14 +290,14 @@ function render(){
   const sessionCount=movies.filter(m=>sessionAddedIDs.has(m.id)).length;
   $('#sessionDl').disabled=!sessionCount;
   $('#sessionDl').textContent=`Descargar sesión CSV (${sessionCount})`;
-  $('#bars').innerHTML=cs.length?cs.map(([p,n])=>`<div class="bar ${sel===p?'on':''}" data-p="${p}"><span class="fl">${p==='??'?'❔':flag(p)}</span><div>${esc(cname(p))}<div class="t"><i style="width:${n/mx*100}%"></i></div></div><b>${n}</b></div>`).join(''):'<p class="mut">Cuando añadas películas, verás aquí el conteo.</p>';
+  $('#bars').innerHTML=cs.length?cs.map(([p,n])=>`<div class="bar ${sel===p?'on':''}" data-p="${p}"><span class="fl">${p==='??'?'❔':flagHTML(p)}</span><div>${esc(cname(p))}<div class="t"><i style="width:${n/mx*100}%"></i></div></div><b>${n}</b></div>`).join(''):'<p class="mut">Cuando añadas películas, verás aquí el conteo.</p>';
   if(onlyPending&&!movies.some(m=>m.ok===false))onlyPending=false;$('#rv').hidden=!movies.some(m=>m.ok===false);$('#rv').textContent=onlyPending?'Ver todas':'Mostrar pendientes';$('#clr').hidden=!sel;if(sel)$('#clr').textContent='✕ '+cname(sel);
   const q=$('#q').value.toLowerCase();
   const v=movies.filter(m=>(!onlyPending||m.ok===false)&&(!sel||list(m).includes(sel))&&(!q||((m.title||'')+' '+(m.original||'')+' '+(m.director||'')+' '+(m.year||'')).toLowerCase().includes(q))).reverse();
   $('#grid').classList.toggle('reordering',reorderMode);
   $('#grid').innerHTML=v.map((m,i)=>{let h=0;for(const ch of m.id)h=(h*31+ch.charCodeAt())%360;
     const orderTools=reorderMode?`<div class="order-actions"><span class="order-num">N.º ${i+1}</span><span class="order-grab" title="Arrastrá para cambiar de lugar">⠿</span><button type="button" data-order-action="up" title="Subir una posición" ${i===0?'disabled':''}>↑</button><button type="button" data-order-action="down" title="Bajar una posición" ${i===v.length-1?'disabled':''}>↓</button><button type="button" data-order-action="exact">Mover…</button></div>`:'';
-    return `<div class="m" data-id="${m.id}" ${reorderMode?'draggable="true"':''}>${orderTools}<div class="band${usesPoster(m)?' has-poster':''}" style="${bandStyle(m)}">${esc(m.year||'—')}</div><div class="bd"><h3>${esc(m.title)}</h3>${m.original&&m.original!==m.title?`<div class="mut">${esc(m.original)}</div>`:''}${m.director?`<div class="mut">Dir. ${esc(m.director)}</div>`:''}${m.seen?`<div class="mut">Vista: ${esc(m.seen)}</div>`:''}${m.ok===false?'<div class="warn">Revisa si es la correcta</div>':''}<div>${(m.countries||[]).map((p,i)=>`<span class="chip ${i?'':'main'}">${flag(p)} ${esc(cname(p))}</span>`).join('')||'<span class="chip">Sin país</span>'}</div></div></div>`}).join('')||(movies.length?'<p class="mut">Nada coincide.</p>':'');if(typeof drawMap==='function')drawMap();
+    return `<div class="m" data-id="${m.id}" ${reorderMode?'draggable="true"':''}>${orderTools}<div class="band${usesPoster(m)?' has-poster':''}" style="${bandStyle(m)}">${esc(m.year||'—')}</div><div class="bd"><h3>${esc(m.title)}</h3>${m.original&&m.original!==m.title?`<div class="mut">${esc(m.original)}</div>`:''}${m.director?`<div class="mut">Dir. ${esc(m.director)}</div>`:''}${m.seen?`<div class="mut">Vista: ${esc(m.seen)}</div>`:''}${m.ok===false?'<div class="warn">Revisa si es la correcta</div>':''}<div>${(m.countries||[]).map((p,i)=>`<span class="chip ${i?'':'main'}">${flagHTML(p)} ${esc(cname(p))}</span>`).join('')||'<span class="chip">Sin país</span>'}</div></div></div>`}).join('')||(movies.length?'<p class="mut">Nada coincide.</p>':'');if(typeof drawMap==='function')drawMap();
 }
 $('#mMain').onclick=()=>{mode='main';$('#mMain').className='on';$('#mAll').className='';render()};
 $('#mAll').onclick=()=>{mode='all';$('#mAll').className='on';$('#mMain').className='';render()};
@@ -598,7 +602,7 @@ $('#sessionDl').onclick=()=>{
   exportCSV(added,'mi-cine-sesion-'+new Date().toISOString().slice(0,10)+'.csv');
 };
 
-function chips(){$('#eC').innerHTML=tmp.map((p,i)=>`<span class="chip ${i?'':'main'}" data-i="${i}" style="cursor:pointer">${flag(p)} ${esc(cname(p))}<span class="x" data-x="${i}">✕</span></span>`).join('')||'<span class="mut">Sin países</span>'}
+function chips(){$('#eC').innerHTML=tmp.map((p,i)=>`<span class="chip ${i?'':'main'}" data-i="${i}" style="cursor:pointer">${flagHTML(p)} ${esc(cname(p))}<span class="x" data-x="${i}">✕</span></span>`).join('')||'<span class="mut">Sin países</span>'}
 let isNew=false,editStage=false;
 function openEd(m,nw,stage=false){cur=m;isNew=nw;editStage=stage;tmp=[...(cur.countries||[])];
   $('#eT').value=cur.title;$('#eO').value=cur.original||'';$('#eY').value=cur.year||'';$('#eD').value=cur.director||'';$('#eF').value=cur.seen||'';$('#eK').value=cur.note||'';$('#whyEdit').textContent=cur.why||'No hay justificación registrada.';$('#eDel').hidden=nw&&!stage;$('#eDel').textContent=stage?'Quitar selección':'Borrar';$('#eH').textContent=stage?'Revisar ficha de TMDB':nw?'Añadir película manualmente':'Editar película';chips();edInit();$('#dlg').showModal()}
@@ -847,7 +851,7 @@ function renderStage(){
   const warn= m.ok===false?(m.warnings&&m.warnings.length?m.warnings.join(' '):'Revisar ficha.'):'';
   const brit=(m.rawCountries||[]).some(c=>c==='GB'||c==='UK');
   return `<div class="result">${posterHtml(m.poster)}<div class="info"><strong>${esc(m.title)}</strong><span class="mut">${esc(m.year||'Año desconocido')}${m.director?' · Dir. '+esc(m.director):''}</span>`+
-    `<div>${m.countries.map((c,j)=>`<span class="chip ${j===0?'main':''}">${flag(c)} ${esc(cname(c))}</span>`).join('')||'<span class="chip">Sin país</span>'}</div>`+
+    `<div>${m.countries.map((c,j)=>`<span class="chip ${j===0?'main':''}">${flagHTML(c)} ${esc(cname(c))}</span>`).join('')||'<span class="chip">Sin país</span>'}</div>`+
     (duplicate?'<div class="warn">Ya está en tu catálogo; se omitirá.</div>':'')+
     (warn?'<div class="warn">'+esc(warn)+'</div>':'')+
     (brit?`<label class="mut">Nación británica: <select data-brit="${i}"><option value="">Elegir…</option>${['ENG','SCT','WLS','NIR'].map(c=>`<option value="${c}" ${m.countries.includes(c)?'selected':''}>${esc(cname(c))}</option>`).join('')}</select></label>`:'')+
